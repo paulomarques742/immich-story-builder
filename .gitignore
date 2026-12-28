@@ -1,33 +1,18 @@
-# Dependencies
 node_modules/
+dist/
 
-# Environment secrets
+# Secrets
 .env
-**/.env
-.env.local
-**/.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# Build output
-frontend/dist/
-web/dist/
-backend/dist/
-
-# Database
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
-*.db
+# Data
 data/
+*.sqlite*
+*.db
 
-# Logs
 *.log
-npm-debug.log*
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Editor
 .vscode/
 .idea/

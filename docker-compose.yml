@@ -1,37 +1,29 @@
-version: '3.9'
-
+# The values come from .env (see .env.example).
+#   docker compose up -d --build
 services:
-  backend:
-    build: ./backend
+  memoire:
+    build:
+      context: .
+      dockerfile: casaos/Dockerfile
+    image: memoire:local
     restart: unless-stopped
-    environment:
-      - NODE_ENV=production
-      - PORT=3001
-      - DATABASE_PATH=/data/db.sqlite
-      - JWT_SECRET=${JWT_SECRET}
-      - IMMICH_URL=${IMMICH_URL}
-      - IMMICH_API_KEY=${IMMICH_API_KEY}
-      - SYNC_INTERVAL_MINUTES=15
-      - ADMIN_EMAIL=${ADMIN_EMAIL}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
-      - AI_BATCH_SIZE=${AI_BATCH_SIZE:-10}
-      - AI_CONCURRENCY=${AI_CONCURRENCY:-3}
+    ports:
+      - "${HOST_PORT:-3350}:8080"
     volumes:
       - story_data:/data
-    ports:
-      - "3001:3001"
-
-  frontend:
-    build: ./frontend
-    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      - VITE_API_URL=/api
-      - VITE_IMMICH_URL=${IMMICH_URL}
-    ports:
-      - "3000:80"
-    depends_on:
-      - backend
+      JWT_SECRET: "${JWT_SECRET:?missing in .env}"
+      IMMICH_URL: "${IMMICH_URL:?missing in .env}"
+      IMMICH_API_KEY: "${IMMICH_API_KEY:?missing in .env}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+      CACHE_MAX_MB: "${CACHE_MAX_MB:-2048}"
+      SYNC_INTERVAL_MINUTES: "${SYNC_INTERVAL_MINUTES:-15}"
+      PUSH_QUIET_MINUTES: "${PUSH_QUIET_MINUTES:-10}"
+      CONTRIBUTION_MAX_SIZE_MB: "${CONTRIBUTION_MAX_SIZE_MB:-200}"
+      IMMICH_CONTRIBUTIONS_ALBUM: "${IMMICH_CONTRIBUTIONS_ALBUM:-Memoire}"
 
 volumes:
   story_data:
