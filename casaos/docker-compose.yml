@@ -1,0 +1,57 @@
+# Memoire on CasaOS. The values come from casaos/.env (see .env.example).
+#   docker compose -f casaos/docker-compose.yml up -d --build
+name: memoire
+services:
+  memoire:
+    image: memoire:local
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: casaos/Dockerfile
+    container_name: memoire
+    restart: unless-stopped
+    mem_limit: ${MEM_LIMIT:-512m}
+    ports:
+      - target: 8080
+        published: "3350"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:-/DATA/AppData/memoire}
+        target: /data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?missing in casaos/.env}"
+      # Immich on this same machine, through its published port (2283 by default).
+      IMMICH_URL: "${IMMICH_URL:-http://host.docker.internal:2283}"
+      IMMICH_API_KEY: "${IMMICH_API_KEY:?missing in casaos/.env}"
+      # The account created with this email becomes the administrator.
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      # Public address, for example https://stories.example.com
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+      CACHE_MAX_MB: "${CACHE_MAX_MB:-2048}"
+      TZ: "${TZ:-Europe/Lisbon}"
+    x-casaos:
+      envs:
+        - { container: JWT_SECRET, description: { en_us: "Session key, 32 characters or more" } }
+        - { container: IMMICH_URL, description: { en_us: "Immich address" } }
+        - { container: IMMICH_API_KEY, description: { en_us: "Immich API key" } }
+        - { container: ADMIN_EMAIL, description: { en_us: "Email of the administrator account" } }
+        - { container: PUBLIC_URL, description: { en_us: "Public address" } }
+      ports:
+        - { container: "8080", description: { en_us: "Web interface" } }
+      volumes:
+        - { container: /data, description: { en_us: "Database and image cache" } }
+x-casaos:
+  architectures: [amd64, arm64]
+  main: memoire
+  author: paulomarques742
+  category: Media
+  scheme: http
+  port_map: "3350"
+  index: /
+  icon: "${PUBLIC_URL:-}/icon-512.png"
+  title: { en_us: Memoire }
+  tagline: { en_us: "Stories from your Immich photos" }
+  description: { en_us: "Create and share stories from your Immich library." }

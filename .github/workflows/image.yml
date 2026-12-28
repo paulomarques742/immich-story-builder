@@ -1,0 +1,41 @@
+name: Checks and image
+# Pull requests are checked. The image is only published when someone starts this by hand in Actions.
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency: { group: 'image-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { part: [server, web] } }
+    defaults: { run: { working-directory: '${{ matrix.part }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: '${{ matrix.part }}/package-lock.json' }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        if: matrix.part == 'server'
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: casaos/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -10,6 +10,7 @@ node_modules/
 
 # Build output
 frontend/dist/
+web/dist/
 backend/dist/
 
 # Database
