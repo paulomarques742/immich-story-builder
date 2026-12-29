@@ -1,28 +1,29 @@
 import type { CSSProperties } from 'react';
 import type { ThemeConfig, ThemeId, Tone } from './types.ts';
+import { t } from './i18n.ts';
 
 export const THEMES: { id: ThemeId; name: string; text: string }[] = [
-  { id: 'ecra', name: 'Ecrã inteiro', text: 'A fotografia manda. Cada capítulo toma a cor da sua primeira foto.' },
-  { id: 'album', name: 'Álbum', text: 'Páginas de cor, fotos coladas e legendas escritas à mão.' },
-  { id: 'percurso', name: 'Percurso', text: 'Uma linha liga dias e lugares. Mostra a zona onde as fotos foram tiradas.' },
-  { id: 'revista', name: 'Revista', text: 'Títulos grandes, texto em colunas e fotos que mudam de lado, como numa reportagem.' },
-  { id: 'cinema', name: 'Cinema', text: 'Sala escura, títulos de cartaz e grelhas em película, que se passam com o dedo.' },
-  { id: 'galeria', name: 'Galeria', text: 'Fotos inteiras, em molduras, em paredes de cor. Nada é cortado para caber.' },
-  { id: 'festa', name: 'Festa', text: 'Cores fortes, confetes e cantos redondos. Para aniversários e dias de barulho.' },
+  { id: 'ecra', name: t('Full screen'), text: t('The photo comes first. Each chapter takes the colour of its first photo.') },
+  { id: 'album', name: t('Scrapbook'), text: t('Coloured pages, photos stuck on and handwritten captions.') },
+  { id: 'percurso', name: t('Route'), text: t('A line connects days and places. It shows the area where the photos were taken.') },
+  { id: 'revista', name: t('Magazine'), text: t('Large titles, text in columns and photos that change sides, like a feature article.') },
+  { id: 'cinema', name: 'Cinema', text: t('A dark room, poster titles and film-strip grids you swipe through.') },
+  { id: 'galeria', name: t('Gallery'), text: t('Whole photos, framed, on coloured walls. Nothing is cropped to fit.') },
+  { id: 'festa', name: t('Party'), text: t('Bright colours, confetti and round corners. For birthdays and noisy days.') },
 ];
 
 // Os seis temas da versão anterior vivem agora como paletas.
 export const PALETTES: Record<string, { name: string; tones: Tone[] }> = {
-  auto: { name: 'Das fotos', tones: [] },
+  auto: { name: t('From the photos'), tones: [] },
   memoire: { name: 'Memoire', tones: [{ bg: '#faf8f5', ink: '#1a1814', accent: '#a85a3c' }, { bg: '#ede8e0', ink: '#1a1814', accent: '#a85a3c' }] },
-  sepia: { name: 'Sépia', tones: [{ bg: '#f7edd8', ink: '#2c1810', accent: '#8f5230' }, { bg: '#eeddbe', ink: '#2c1810', accent: '#85492a' }] },
-  nordic: { name: 'Nórdico', tones: [{ bg: '#e9f0f5', ink: '#1a2430', accent: '#2f7288' }, { bg: '#1a2430', ink: '#e9f0f5', accent: '#8cc7dc' }] },
+  sepia: { name: t('Sepia'), tones: [{ bg: '#f7edd8', ink: '#2c1810', accent: '#8f5230' }, { bg: '#eeddbe', ink: '#2c1810', accent: '#85492a' }] },
+  nordic: { name: t('Nordic'), tones: [{ bg: '#e9f0f5', ink: '#1a2430', accent: '#2f7288' }, { bg: '#1a2430', ink: '#e9f0f5', accent: '#8cc7dc' }] },
   noir: { name: 'Noir', tones: [{ bg: '#111110', ink: '#f0ede8', accent: '#e8d5a8' }, { bg: '#252320', ink: '#f0ede8', accent: '#e8d5a8' }] },
-  ocean: { name: 'Oceano', tones: [{ bg: '#e8f3f8', ink: '#0f2338', accent: '#1f7564' }, { bg: '#0f2338', ink: '#e8f3f8', accent: '#6fd0bb' }] },
+  ocean: { name: t('Ocean'), tones: [{ bg: '#e8f3f8', ink: '#0f2338', accent: '#1f7564' }, { bg: '#0f2338', ink: '#e8f3f8', accent: '#6fd0bb' }] },
   rose: { name: 'Rosé', tones: [{ bg: '#f7e8ef', ink: '#2d1a24', accent: '#ab3d62' }, { bg: '#eddde5', ink: '#2d1a24', accent: '#a5385d' }] },
-  natal: { name: 'Natal', tones: [{ bg: '#12402f', ink: '#fbf3e4', accent: '#f2c14e' }, { bg: '#8f1d24', ink: '#fff4e6', accent: '#ffd37a' }, { bg: '#f6efe0', ink: '#1d2a22', accent: '#a11f27' }] },
-  verao: { name: 'Verão', tones: [{ bg: '#ffd95a', ink: '#12324a', accent: '#b3261e' }, { bg: '#0a6585', ink: '#ffffff', accent: '#ffe680' }, { bg: '#fff3d6', ink: '#12324a', accent: '#c2410c' }] },
-  floresta: { name: 'Floresta', tones: [{ bg: '#20352b', ink: '#eef3e6', accent: '#c5d86d' }, { bg: '#e4ead9', ink: '#1b2b22', accent: '#3d6b35' }] },
+  natal: { name: t('Christmas'), tones: [{ bg: '#12402f', ink: '#fbf3e4', accent: '#f2c14e' }, { bg: '#8f1d24', ink: '#fff4e6', accent: '#ffd37a' }, { bg: '#f6efe0', ink: '#1d2a22', accent: '#a11f27' }] },
+  verao: { name: t('Summer'), tones: [{ bg: '#ffd95a', ink: '#12324a', accent: '#b3261e' }, { bg: '#0a6585', ink: '#ffffff', accent: '#ffe680' }, { bg: '#fff3d6', ink: '#12324a', accent: '#c2410c' }] },
+  floresta: { name: t('Forest'), tones: [{ bg: '#20352b', ink: '#eef3e6', accent: '#c5d86d' }, { bg: '#e4ead9', ink: '#1b2b22', accent: '#3d6b35' }] },
 };
 const PAGES: Tone[] = [
   { bg: '#ffb9cd', ink: '#5c0f22', accent: '#b3192f' }, { bg: '#2143c4', ink: '#ffffff', accent: '#ffe45c' },

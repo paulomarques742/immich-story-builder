@@ -4,6 +4,7 @@ import { placesOf } from '../../../server/src/lib/places.ts';
 import type { Block } from '../lib/types.ts';
 import { BlockView, StopHead, StoryContext, type MapEdit, type StoryCtx } from './Blocks.tsx';
 import { blockPhotos, chapters, type Chapter, type Stop } from './model.ts';
+import { locale, t } from '../lib/i18n.ts';
 
 const MapView = lazy(() => import('./MapView.tsx'));
 
@@ -12,7 +13,7 @@ type Props = {
   // Só no editor: envolve cada bloco com a selecção e as ferramentas.
   wrap?: (b: Block, node: ReactNode, cls: string) => ReactNode; mapEdit?: (b: Block) => MapEdit | undefined;
 };
-const shortDay = (s: Stop) => `${+s.day.slice(8)} ${new Date(`${s.day}T00:00:00Z`).toLocaleDateString('pt-PT', { month: 'short', timeZone: 'UTC' }).replace('.', '')}`;
+const shortDay = (s: Stop) => `${+s.day.slice(8)} ${new Date(`${s.day}T00:00:00Z`).toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' }).replace('.', '')}`;
 
 export function StoryBody({ blocks, ctx, description, hasBar, foot, wrap, mapEdit }: Props) {
   const { theme, meta, only } = ctx;
@@ -54,7 +55,7 @@ export function StoryBody({ blocks, ctx, description, hasBar, foot, wrap, mapEdi
 
 function RouteHead({ blocks, meta, title, text, onPlace }: { onPlace: StoryCtx['openPlace']; blocks: Block[]; meta: StoryCtx['meta']; title: string; text?: string | null }) {
   const p = useMemo(() => placesOf(blocks.flatMap(blockPhotos), meta), [blocks, meta]);
-  return <header className="route-head"><h1>{title}</h1>{text && <p>{text}</p>}{p.places.length > 0 ? <Suspense fallback={<div className="map" />}><MapView places={p.places} route={p.route} skin="percurso" still onPlace={onPlace} label="Percurso da story" /></Suspense> : <div style={{ height: 28 }} />}</header>;
+  return <header className="route-head"><h1>{title}</h1>{text && <p>{text}</p>}{p.places.length > 0 ? <Suspense fallback={<div className="map" />}><MapView places={p.places} route={p.route} skin="percurso" still onPlace={onPlace} label={t('Route of the story')} /></Suspense> : <div style={{ height: 28 }} />}</header>;
 }
 
 function Days({ list }: { list: Chapter[] }) {
@@ -67,7 +68,7 @@ function Days({ list }: { list: Chapter[] }) {
     return () => { removeEventListener('scroll', on); cancelAnimationFrame(frame); };
   }, [days]);
   if (days.length < 2) return null;
-  return <nav className="days" aria-label="Dias">{days.map((d) => <button type="button" key={d.id} aria-current={d.id === cur || undefined}
+  return <nav className="days" aria-label={t('Days')}>{days.map((d) => <button type="button" key={d.id} aria-current={d.id === cur || undefined}
     ref={(el) => { if (el && d.id === cur) el.parentElement!.scrollTo({ left: el.offsetLeft - 80, behavior: 'smooth' }); }}
     onClick={() => document.getElementById(`p-${d.id}`)?.scrollIntoView({ behavior: 'smooth' })}>{shortDay(d.stop)}</button>)}</nav>;
 }

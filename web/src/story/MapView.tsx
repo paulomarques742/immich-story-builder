@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import { framed, mergeNear, type Place } from '../../../server/src/lib/places.ts';
-import { plural } from '../lib/api.ts';
+import { count, locale, t } from '../lib/i18n.ts';
 
 // Um só fornecedor de mapas, sem chave; os estilos são filtros de cor em CSS (.skin-*).
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -15,8 +15,8 @@ type Props = {
 };
 /** O que se abre ao tocar num pino. `zoom` só existe quando o pino junta vários lugares. */
 export type PlaceView = { title: string; dates: string; photos: string[]; zoom?: () => void };
-const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const dates = (g: Place[]) => { const a = g.map((p) => p.from).filter(Boolean).sort()[0], b = g.map((p) => p.to).filter(Boolean).sort().at(-1); return !a ? '' : a === b ? day(a) : `${day(a)} a ${day(b!)}`; };
+const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dates = (g: Place[]) => { const a = g.map((p) => p.from).filter(Boolean).sort()[0], b = g.map((p) => p.to).filter(Boolean).sort().at(-1); return !a ? '' : a === b ? day(a) : t('{from} to {to}', { from: day(a), to: day(b!) }); };
 
 export default function MapView({ places, route, skin = 'standard', routeColor, center, zoom, closest = 14, still, label, onView, onPin, onPlace }: Props) {
   const box = useRef<HTMLDivElement>(null), map = useRef<L.Map>(null), layer = useRef<L.LayerGroup>(null), quiet = useRef(true), moved = useRef(false), fit = useRef(() => {}), cb = useRef({ onView, onPin, onPlace });
@@ -42,13 +42,13 @@ export default function MapView({ places, route, skin = 'standard', routeColor, 
 
   useEffect(() => {
     const m = map.current!, g = layer.current!, pts = places.map((p) => L.latLng(p.lat, p.lng));
-    let t = 0;
+    let settle = 0;
     fit.current = () => {
-      quiet.current = true; clearTimeout(t);
+      quiet.current = true; clearTimeout(settle);
       if (center) m.setView(center, zoom ?? 12, { animate: false });
       else if (pts.length > 1) m.fitBounds(L.latLngBounds(framed(places).map((p) => [p.lat, p.lng])), { paddingTopLeft: [36, 36], paddingBottomRight: [36, m.dragging.enabled() || still ? 36 : 84], maxZoom: closest, animate: false });
       else m.setView(pts[0] ?? [39.5, -8.2], pts.length ? zoom ?? 12 : 6, { animate: false });
-      t = window.setTimeout(() => { quiet.current = false; }, 300);
+      settle = window.setTimeout(() => { quiet.current = false; }, 300);
     };
     moved.current = false; fit.current();
 
@@ -66,7 +66,7 @@ export default function MapView({ places, route, skin = 'standard', routeColor, 
       groups.forEach((l) => {
         const own = l.map((i) => places[i]!), first = own[0]!, n = own.reduce((s, p) => s + p.n, 0), px0 = px[l[0]!]!, d = size(l), name = first.label ?? '';
         const icon = L.divIcon({ className: `pin ${n > 1 ? 'many' : ''}`, iconSize: [d, d], html: n > 1 && !still ? String(n) : '' });
-        const text = [name, n > 1 ? plural(n, 'foto', 'fotos') : ''].filter(Boolean).join(', ');
+        const text = [name, n > 1 ? count(n, 'photo') : ''].filter(Boolean).join(', ');
         const photos = own.flatMap((p) => p.photos), opens = !!cb.current.onPlace && photos.length > 0;
         const pin = L.marker(pts[l[0]!]!, { icon, draggable: !!cb.current.onPin, interactive: opens || !still, keyboard: opens || !still, title: text, riseOnHover: true }).addTo(g);
         pin.on('dragend', () => { const x = pin.getLatLng(); cb.current.onPin?.(+x.lat.toFixed(6), +x.lng.toFixed(6)); });
@@ -74,7 +74,7 @@ export default function MapView({ places, route, skin = 'standard', routeColor, 
           // Sem preventDefault, a mesma tecla carregava logo no botão de fechar da janela que se abre.
           if (e.type === 'keydown') { const k = (e as L.LeafletKeyboardEvent).originalEvent; if (k.key !== 'Enter') return; k.preventDefault(); }
           const zoom = l.length > 1 && !still && m.getZoom() < 17 ? () => { wake(); m.fitBounds(L.latLngBounds(l.map((i) => pts[i]!)), { padding: [50, 50], maxZoom: 18 }); } : undefined;
-          if (opens) cb.current.onPlace!({ title: name || 'Fotos deste lugar', dates: dates(own), photos, zoom }); else zoom?.();
+          if (opens) cb.current.onPlace!({ title: name || t('Photos from this place'), dates: dates(own), photos, zoom }); else zoom?.();
         });
         // Nomes só onde cabem, sem tapar pinos nem outros nomes.
         if (!name || names.has(name)) return;
@@ -89,11 +89,11 @@ export default function MapView({ places, route, skin = 'standard', routeColor, 
       });
     };
     draw(); m.on('zoomend', draw);
-    return () => { clearTimeout(t); m.off('zoomend', draw); };
+    return () => { clearTimeout(settle); m.off('zoomend', draw); };
   }, [at, routeColor]);
 
-  return <div className={`map skin-${skin}`} role="group" aria-label={label || 'Mapa'}>
+  return <div className={`map skin-${skin}`} role="group" aria-label={label || t('Map')}>
     <div className="map-box" ref={box} />
-    {!awake && !still && <button type="button" className="map-wake" onClick={wake}><span>Tocar para mexer no mapa</span></button>}
+    {!awake && !still && <button type="button" className="map-wake" onClick={wake}><span>{t('Tap to move the map')}</span></button>}
   </div>;
 }

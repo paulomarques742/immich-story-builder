@@ -15,7 +15,7 @@ export const slugify = (s: string) =>
 const RESERVED = new Set(['api', 'login', 'dashboard', 'editor', 'social', 'g', 'assets', 'manifest', 'healthz']);
 export const validSlug = (s: unknown): s is string => typeof s === 'string' && s.length >= 2 && s.length <= 100 && /^[a-z0-9][a-z0-9-]*$/.test(s);
 export function checkStorySlug(s: unknown): string {
-  if (!validSlug(s) || RESERVED.has(s)) return fail(400, 'Link inválido ou reservado');
+  if (!validSlug(s) || RESERVED.has(s)) return fail(400, 'Invalid or reserved link');
   return s;
 }
 
@@ -33,11 +33,11 @@ const insert = db.prepare('INSERT INTO blocks (id, story_id, type, position, con
 /** Substitui os blocos da story. `rev` é a revisão em que a edição se baseou; se já mudou, recusa. */
 export const saveBlocks = db.transaction((storyId: string, rev: number | null, blocks: BlockIn[]) => {
   const cur = one<{ rev: number }>('SELECT rev FROM stories WHERE id = ?', storyId)!;
-  if (rev !== null && cur.rev !== rev) fail(409, 'A story foi alterada noutra janela');
+  if (rev !== null && cur.rev !== rev) fail(409, 'The story was changed in another window');
   const have = new Map(all<Block>('SELECT * FROM blocks WHERE story_id = ?', storyId).map((b) => [b.id, b]));
   const seen = new Set<string>();
   blocks.forEach((b, position) => {
-    if (!BLOCK_TYPES.includes(b?.type) || typeof b.content !== 'object' || !b.content) fail(400, 'Bloco inválido');
+    if (!BLOCK_TYPES.includes(b?.type) || typeof b.content !== 'object' || !b.content) fail(400, 'Invalid block');
     const id = b.id && !seen.has(b.id) ? b.id : randomUUID();
     seen.add(id);
     const content = JSON.stringify(b.content), old = have.get(id);

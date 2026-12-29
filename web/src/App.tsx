@@ -3,6 +3,7 @@ import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, ScrollRest
 import { get } from './lib/api.ts';
 import type { User } from './lib/types.ts';
 import { Empty, Failed, Loading, Notices } from './ui.tsx';
+import { t } from './lib/i18n.ts';
 
 /** Título e cor da página (barra do browser no telemóvel e zona de "elástico" do scroll). */
 export function usePage(title: string, color: string) {
@@ -39,7 +40,7 @@ function Crash() {
   const e = useRouteError();
   console.error(e);
   // Depois de uma actualização, os ficheiros antigos deixam de existir: recarregar resolve.
-  return <Failed text="Esta página não abriu" retry={() => location.reload()} />;
+  return <Failed text={t('This page didn’t open')} retry={() => location.reload()} />;
 }
 const router = createBrowserRouter([{ element: <Root />, errorElement: <Crash />, children: [
   { path: '/', element: <Navigate to="/dashboard" replace /> },
@@ -50,6 +51,6 @@ const router = createBrowserRouter([{ element: <Root />, errorElement: <Crash />
   { path: '/g/:slug', element: <Group /> },
   { path: '/g/:group/:slug', element: <Viewer /> },
   { path: '/:slug', element: <Viewer /> },
-  { path: '*', element: <Empty title="Página não encontrada"><Link className="btn main" to="/">Ir para o início</Link></Empty> },
+  { path: '*', element: <Empty title={t('Page not found')}><Link className="btn main" to="/">{t('Go to the start')}</Link></Empty> },
 ] }]);
 export const App = () => <RouterProvider router={router} />;

@@ -6,6 +6,7 @@ import type { ReadableStream } from 'node:stream/web';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import sharp from 'sharp';
 import { env } from './env.ts';
+import { t } from './i18n.ts';
 
 export type Asset = {
   id: string; type: 'IMAGE' | 'VIDEO' | string; fileCreatedAt?: string; localDateTime?: string; duration?: string;
@@ -72,7 +73,7 @@ export const immich = {
     try {
       items = await immich.search({ albumIds: [albumId], withExif: true, withPeople: true });
     } catch (err) {
-      console.warn('[immich] pesquisa por álbum falhou, uso o endpoint do álbum:', (err as Error).message);
+      console.warn('[immich] album search failed, using the album endpoint:', (err as Error).message);
       items = (await json<Album>(`/albums/${albumId}`)).assets || [];
     }
     return items.filter((a) => a.type === 'IMAGE' || a.type === 'VIDEO');
@@ -102,13 +103,13 @@ export const immich = {
     form.append('fileCreatedAt', meta.createdAt);
     form.append('fileModifiedAt', meta.createdAt);
     const { id } = await json<{ id: string }>('/assets', { method: 'POST', body: form, timeout: 600_000 } as RequestInit);
-    if (!id) throw new ImmichError(502, 'O Immich não devolveu o id do ficheiro');
+    if (!id) throw new ImmichError(502, 'Immich did not return the file id');
     return id;
   },
 
   async addToContribAlbum(assetId: string) {
     const existing = (await immich.albums()).find((a) => a.albumName === env.contribAlbum);
-    const album = existing ?? await post<Album>('/albums', { albumName: env.contribAlbum, description: 'Contribuições de convidados via Memoire' });
+    const album = existing ?? await post<Album>('/albums', { albumName: env.contribAlbum, description: t(env.lang, 'Photos sent by guests through Memoire') });
     await post(`/albums/${album.id}/assets`, { ids: [assetId] }, 'PUT');
   },
 };
@@ -123,7 +124,7 @@ const inflight = new Map<string, Promise<string>>();
 
 /** Caminho em disco da imagem pedida; vai ao Immich só na primeira vez. Pedidos simultâneos partilham o mesmo download. */
 export async function cachedImage(id: string, size: Size): Promise<string> {
-  if (!isId(id)) throw new ImmichError(400, 'id inválido');
+  if (!isId(id)) throw new ImmichError(400, 'invalid id');
   const file = path.join(cacheDir, id.slice(0, 2), `${id}-${size}`);
   try {
     const st = await fsp.stat(file);
@@ -189,7 +190,7 @@ export async function sendImage(req: FastifyRequest, reply: FastifyReply, id: st
 // ── Vídeo e originais: passagem directa, com suporte de Range ─────
 
 export async function sendStream(req: FastifyRequest, reply: FastifyReply, id: string, kind: 'video' | 'original', download = false) {
-  if (!isId(id)) throw new ImmichError(400, 'id inválido');
+  if (!isId(id)) throw new ImmichError(400, 'invalid id');
   const abort = new AbortController();
   reply.raw.on('close', () => abort.abort());
   const headers: Record<string, string> = req.headers.range ? { range: req.headers.range } : {};

@@ -1,15 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ago, api, get, message, plural, publicMedia, share, store, useLoad } from '../lib/api.ts';
+import { ago, api, get, message, publicMedia, share, store, useLoad } from '../lib/api.ts';
 import { readTheme, tone, toneVars } from '../lib/theme.ts';
 import type { Block, Comment, MetaMap, PublicStory } from '../lib/types.ts';
-import { allShots, chapters, type Shot } from '../story/model.ts';
+import { allShots, chapters, openLabel, type Shot } from '../story/model.ts';
 import type { PlaceView } from '../story/MapView.tsx';
 import { StoryBody } from '../story/StoryBody.tsx';
-import { Btn, Empty, Failed, Field, Icon, Loading, Sheet, toast } from '../ui.tsx';
+import { Btn, Empty, Failed, Field, Icon, LangSwitch, Loading, Sheet, toast } from '../ui.tsx';
 import { usePage } from '../App.tsx';
 import type { G } from './Group.tsx';
 import { useApp, useNotify } from './Notify.tsx';
+import { count, t } from '../lib/i18n.ts';
 
 const Lightbox = lazy(() => import('../story/Lightbox.tsx'));
 type Data = { locked: boolean; story: PublicStory; blocks: Block[]; meta: MetaMap; likes: Record<string, number>; comments: Record<string, number>; liked: string[] };
@@ -23,23 +24,23 @@ export default function Viewer() {
   const g = useLoad<G>(group && data?.locked ? `/g/${encodeURIComponent(group)}` : null), [tried, setTried] = useState(false);
   useEffect(() => { if (g.data && !g.data.locked) void reload().then(() => setTried(true)); }, [g.data]);
   useApp(group ? { kind: 'g', slug: group } : { kind: 's', slug });
-  if (error) return <Failed text={error.status === 404 ? 'Esta story não existe ou deixou de estar partilhada' : error.message} retry={error.status === 404 ? undefined : reload} />;
+  if (error) return <Failed text={error.status === 404 ? t('This story doesn’t exist or is no longer shared') : error.message} retry={error.status === 404 ? undefined : reload} />;
   if (!data) return <Loading />;
-  if (data.locked && group && !g.error && !tried) return g.data?.locked ? <Locked title={g.data.group.name} url={`/g/${encodeURIComponent(group)}/unlock`} done={g.reload} what="Este grupo" /> : <Loading />;
-  if (data.locked) return <Locked title={data.story.title} theme={data.story.theme} url={`/public/${encodeURIComponent(slug)}/unlock`} done={reload} what="Esta story" />;
+  if (data.locked && group && !g.error && !tried) return g.data?.locked ? <Locked title={g.data.group.name} url={`/g/${encodeURIComponent(group)}/unlock`} done={g.reload} group /> : <Loading />;
+  if (data.locked) return <Locked title={data.story.title} theme={data.story.theme} url={`/public/${encodeURIComponent(slug)}/unlock`} done={reload} />;
   return <Open key={slug} data={data} setData={setData} group={group} />;
 }
 
-export function Locked({ title, theme: raw, url, done, what }: { title: string; theme?: unknown; url: string; done: () => void; what: string }) {
-  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), t = tone(readTheme(raw), 0);
-  usePage(title, t.bg);
+export function Locked({ title, theme: raw, url, done, group }: { title: string; theme?: unknown; url: string; done: () => void; group?: boolean }) {
+  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), colours = tone(readTheme(raw), 0);
+  usePage(title, colours.bg);
   const send = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
     try { await api('POST', url, { password: pw }); done(); } catch (x) { setErr(message(x)); setBusy(false); }
   };
-  return <main className="gate" style={toneVars(t)}><form onSubmit={send}><h1>{title}</h1><p>{what} está protegida. Pede a password a quem ta enviou.</p>
+  return <main className="gate" style={toneVars(colours)}><form onSubmit={send}><h1>{title}</h1><p>{t(group ? 'This group is protected. Ask whoever sent it to you for the password.' : 'This story is protected. Ask whoever sent it to you for the password.')}</p>
     <Field label="Password"><input type="password" value={pw} autoFocus required autoComplete="current-password" onChange={(e) => setPw(e.target.value)} /></Field>
-    {err && <p role="alert"><strong>{err}</strong></p>}<Btn type="submit" kind="main" className="wide" busy={busy}>Abrir</Btn></form></main>;
+    {err && <p role="alert"><strong>{err}</strong></p>}<Btn type="submit" kind="main" className="wide" busy={busy}>{t('Open')}</Btn></form><LangSwitch /></main>;
 }
 
 function Open({ data, setData, group }: { data: Data; group?: string; setData: (f: (d: Data | null) => Data | null) => void }) {
@@ -72,7 +73,7 @@ function Open({ data, setData, group }: { data: Data; group?: string; setData: (
     busy.current.add(id);
     const apply = (yes: boolean, n: (old: number) => number) => setData((d) => d && ({ ...d, liked: yes ? [...d.liked, id] : d.liked.filter((x) => x !== id), likes: { ...d.likes, [id]: Math.max(0, n(d.likes[id] ?? 0)) } }));
     apply(want, (n) => n + (want ? 1 : -1));
-    try { const { count } = await api('PUT', `/public/${slug}/likes/${id}`, { liked: want }); setData((d) => d && ({ ...d, likes: { ...d.likes, [id]: count } })); }
+    try { const r = await api('PUT', `/public/${slug}/likes/${id}`, { liked: want }); setData((d) => d && ({ ...d, likes: { ...d.likes, [id]: r.count } })); }
     catch (e) { apply(!want, (n) => n + (want ? -1 : 1)); toast(message(e)); }
     finally { busy.current.delete(id); }
   }, [liked, slug]);
@@ -83,34 +84,34 @@ function Open({ data, setData, group }: { data: Data; group?: string; setData: (
   const ctx = useMemo(() => ({ title: story.title, theme, meta, media, open, openPlace, like, liked, likes, comments, only }), [story.title, theme, meta, media, open, openPlace, like, liked, likes, comments, only]);
 
   const showPeople = async () => { setSheet('people'); if (!people) try { setPeople(await get(`/public/${slug}/people`)); } catch (e) { toast(message(e)); setSheet(null); } };
-  const doShare = async () => { const r = await share(story.title, `${location.origin}/${slug}`); if (r !== 'shared') toast(r === 'copied' ? 'Link copiado' : 'Não foi possível copiar o link'); };
-  const names = (people ?? []).filter((p) => chosen.includes(p.id)).map((p) => p.name || 'sem nome');
+  const doShare = async () => { const r = await share(story.title, `${location.origin}/${slug}`); if (r !== 'shared') toast(r === 'copied' ? t('Link copied') : t('The link couldn’t be copied')); };
+  const names = (people ?? []).filter((p) => chosen.includes(p.id)).map((p) => p.name || t('no name'));
   const total = comments[GLOBAL] ?? 0;
 
   return <main className="viewer" style={toneVars(page)}>
-    {group && <Link className="corner left" to={`/g/${group}`} aria-label="Voltar ao grupo"><Icon name="left" /></Link>}
-    {story.published && <button type="button" className={`corner right ${notify.on ? 'on' : ''}`} aria-label={notify.on ? 'Avisos ligados' : 'Receber avisos'} onClick={notify.show}><Icon name="bell" /></button>}
-    {(story.can_edit || !story.published) && <div className="author">{!story.published && <span>Rascunho, só tu vês</span>}{story.can_edit && <Link to={`/editor/${story.can_edit}`}>Editar</Link>}</div>}
-    <StoryBody blocks={blocks} ctx={ctx} description={story.description} hasBar foot={!only && <StoryEnd count={total} onOpen={() => setSheet({ asset: GLOBAL })} onNotify={story.published && !notify.on ? notify.show : undefined} tone={toneVars(tone(theme, list.length, null))} />} />
-    {only && !shots.length && <Empty title="Nenhuma foto com todas estas pessoas" />}
-    {only && <div className="filter-chip"><span>{names.join(' e ')}: {plural(shots.length, 'foto', 'fotos')}</span><button type="button" aria-label="Mostrar tudo" onClick={() => setChosen([])}><Icon name="close" size={18} /></button></div>}
+    {group && <Link className="corner left" to={`/g/${group}`} aria-label={t('Back to the group')}><Icon name="left" /></Link>}
+    {story.published && <button type="button" className={`corner right ${notify.on ? 'on' : ''}`} aria-label={notify.on ? t('Notifications are on') : t('Get notifications')} onClick={notify.show}><Icon name="bell" /></button>}
+    {(story.can_edit || !story.published) && <div className="author">{!story.published && <span>{t('Draft, only you can see it')}</span>}{story.can_edit && <Link to={`/editor/${story.can_edit}`}>{t('Edit')}</Link>}</div>}
+    <StoryBody blocks={blocks} ctx={ctx} description={story.description} hasBar foot={!only && <StoryEnd total={total} onOpen={() => setSheet({ asset: GLOBAL })} onNotify={story.published && !notify.on ? notify.show : undefined} tone={toneVars(tone(theme, list.length, null))} />} />
+    {only && !shots.length && <Empty title={t('No photo has all these people')} />}
+    {only && <div className="filter-chip"><span>{names.join(t(' and '))}: {count(shots.length, 'photo')}</span><button type="button" aria-label={t('Show everything')} onClick={() => setChosen([])}><Icon name="close" size={18} /></button></div>}
     <Bar>
-      {titled.length > 1 && !only && <button type="button" onClick={() => setSheet('chapters')}><Icon name="list" /><span>Capítulos</span></button>}
-      <button type="button" onClick={showPeople}><Icon name="people" /><span>Pessoas</span></button>
-      <button type="button" onClick={() => setSheet({ asset: GLOBAL })}><Icon name="chat" /><span>Comentar</span>{total > 0 && <span className="badge">{total}</span>}</button>
-      {story.contributions && <button type="button" onClick={() => setSheet('contribute')}><Icon name="plus" /><span>Juntar</span></button>}
-      <button type="button" onClick={doShare}><Icon name="share" /><span>Partilhar</span></button>
+      {titled.length > 1 && !only && <button type="button" onClick={() => setSheet('chapters')}><Icon name="list" /><span>{t('Chapters')}</span></button>}
+      <button type="button" onClick={showPeople}><Icon name="people" /><span>{t('People')}</span></button>
+      <button type="button" onClick={() => setSheet({ asset: GLOBAL })}><Icon name="chat" /><span>{t('Comment')}</span>{total > 0 && <span className="badge">{total}</span>}</button>
+      {story.contributions && <button type="button" onClick={() => setSheet('contribute')}><Icon name="plus" /><span>{t('Add')}</span></button>}
+      <button type="button" onClick={doShare}><Icon name="share" /><span>{t('Share')}</span></button>
     </Bar>
 
     {place && !photo && <PlaceSheet place={place} shots={here} at={seen.current} media={media} meta={meta} onOpen={open} onClose={() => setPlace(null)} />}
     {photo && here.some((s) => s.id === photo) && <Suspense fallback={null}><Lightbox shots={here} start={photo} meta={meta} media={media} liked={liked} likes={likes} comments={comments} paused={!!sheet}
       onChange={(id) => { if (id !== photo) setParams((p) => { p.set('photo', id); return p; }, { replace: true, state: loc.state, preventScrollReset: true }); }} onClose={closePhoto} onLike={like} onComments={(asset) => setSheet({ asset })} /></Suspense>}
 
-    {sheet === 'chapters' && <Sheet title="Capítulos" onClose={() => setSheet(null)}><ol className="chapter-list">{titled.map((c) => <li key={c.id}><button type="button" onClick={() => { setSheet(null); setTimeout(() => document.getElementById(`c-${c.id}`)?.scrollIntoView({ behavior: 'smooth' }), 60); }}>
+    {sheet === 'chapters' && <Sheet title={t('Chapters')} onClose={() => setSheet(null)}><ol className="chapter-list">{titled.map((c) => <li key={c.id}><button type="button" onClick={() => { setSheet(null); setTimeout(() => document.getElementById(`c-${c.id}`)?.scrollIntoView({ behavior: 'smooth' }), 60); }}>
       <Thumb id={c.blocks.flatMap((b) => b.content.asset_ids?.[0] ?? b.content.asset_id ?? [])[0]} media={media} />{c.title}</button></li>)}</ol></Sheet>}
-    {sheet === 'people' && <Sheet title="Ver só fotos com…" onClose={() => setSheet(null)} foot={people?.length ? <><Btn disabled={!chosen.length} onClick={() => setChosen([])}>Limpar</Btn><Btn kind="main" onClick={() => { setSheet(null); scrollTo({ top: 0 }); }}>{chosen.length ? `Ver ${plural(shots.length, 'foto', 'fotos')}` : 'Ver tudo'}</Btn></> : undefined}>
-      {!people ? <Loading /> : !people.length ? <p className="note">Ainda não há pessoas reconhecidas nestas fotos.</p> : <div className="people">{people.map((p) => <button type="button" key={p.id} aria-pressed={chosen.includes(p.id)} onClick={() => setChosen((c) => (c.includes(p.id) ? c.filter((x) => x !== p.id) : [...c, p.id]))}>
-        <img src={`/api/public/${slug}/people/${p.id}/thumb`} alt="" loading="lazy" /><span>{p.name || 'Sem nome'}</span><small>{p.assets.length}</small></button>)}</div>}</Sheet>}
+    {sheet === 'people' && <Sheet title={t('Only photos with…')} onClose={() => setSheet(null)} foot={people?.length ? <><Btn disabled={!chosen.length} onClick={() => setChosen([])}>{t('Clear')}</Btn><Btn kind="main" onClick={() => { setSheet(null); scrollTo({ top: 0 }); }}>{chosen.length ? t('View {photos}', { photos: count(shots.length, 'photo') }) : t('View all')}</Btn></> : undefined}>
+      {!people ? <Loading /> : !people.length ? <p className="note">{t('No people have been recognised in these photos yet.')}</p> : <div className="people">{people.map((p) => <button type="button" key={p.id} aria-pressed={chosen.includes(p.id)} onClick={() => setChosen((c) => (c.includes(p.id) ? c.filter((x) => x !== p.id) : [...c, p.id]))}>
+        <img src={`/api/public/${slug}/people/${p.id}/thumb`} alt="" loading="lazy" /><span>{p.name || t('No name')}</span><small>{p.assets.length}</small></button>)}</div>}</Sheet>}
     {notify.sheet}
     {sheet === 'contribute' && <Contribute slug={slug} onClose={() => setSheet(null)} />}
     {typeof sheet === 'object' && sheet && <Comments slug={slug} asset={sheet.asset} onClose={() => setSheet(null)} onCount={(n) => setData((d) => d && ({ ...d, comments: { ...d.comments, [sheet.asset]: n } }))} />}
@@ -119,16 +120,16 @@ function Open({ data, setData, group }: { data: Data; group?: string; setData: (
 
 function PlaceSheet({ place, shots, at, media, meta, onOpen, onClose }: { place: PlaceView; shots: Shot[]; at: string | null; media: ReturnType<typeof publicMedia>; meta: MetaMap; onOpen: (id: string) => void; onClose: () => void }) {
   useEffect(() => { if (at) document.querySelector(`.hits [data-id="${CSS.escape(at)}"]`)?.scrollIntoView({ block: 'center' }); }, []);
-  return <Sheet full title={place.title} onClose={onClose} foot={place.zoom && <Btn icon="map" onClick={() => { onClose(); place.zoom!(); }}>Aproximar o mapa</Btn>}>
-    <p className="note">{[plural(shots.length, 'foto', 'fotos'), place.dates].filter(Boolean).join(', ')}</p>
-    <ul className="hits">{shots.map((s) => <li key={s.id} data-id={s.id} style={{ backgroundColor: meta[s.id]?.color ?? undefined }}><button type="button" aria-label={`Abrir ${s.video ? 'vídeo' : 'fotografia'}${s.caption ? `: ${s.caption}` : ''}`} onClick={() => onOpen(s.id)}>
+  return <Sheet full title={place.title} onClose={onClose} foot={place.zoom && <Btn icon="map" onClick={() => { onClose(); place.zoom!(); }}>{t('Zoom in|map')}</Btn>}>
+    <p className="note">{[count(shots.length, 'photo'), place.dates].filter(Boolean).join(', ')}</p>
+    <ul className="hits">{shots.map((s) => <li key={s.id} data-id={s.id} style={{ backgroundColor: meta[s.id]?.color ?? undefined }}><button type="button" aria-label={openLabel(s.video, s.caption)} onClick={() => onOpen(s.id)}>
       <img src={media.thumb(s.id)} alt="" loading="lazy" decoding="async" />{s.video && <span className="play" aria-hidden="true"><Icon name="video" size={18} fill /></span>}</button></li>)}</ul></Sheet>;
 }
 
 const Thumb = ({ id, media }: { id?: string; media: ReturnType<typeof publicMedia> }) => (id ? <img src={media.thumb(id)} alt="" loading="lazy" /> : <span className="no-thumb" />);
 
-function StoryEnd({ count, onOpen, onNotify, tone }: { count: number; onOpen: () => void; onNotify?: () => void; tone: React.CSSProperties }) {
-  return <section className="chapter story-end" style={tone}><div><h2>{count ? plural(count, 'comentário', 'comentários') : 'Deixa uma mensagem'}</h2><button type="button" onClick={onOpen}>{count ? 'Ler e responder' : 'Escrever'}</button>{onNotify && <button type="button" className="quiet" onClick={onNotify}><Icon name="bell" />Avisar-me de fotos novas</button>}</div></section>;
+function StoryEnd({ total, onOpen, onNotify, tone }: { total: number; onOpen: () => void; onNotify?: () => void; tone: React.CSSProperties }) {
+  return <section className="chapter story-end" style={tone}><div><h2>{total ? count(total, 'comment') : t('Leave a message')}</h2><button type="button" onClick={onOpen}>{total ? t('Read and reply') : t('Write')}</button>{onNotify && <button type="button" className="quiet" onClick={onNotify}><Icon name="bell" />{t('Tell me about new photos')}</button>}<LangSwitch /></div></section>;
 }
 
 /** Barra de baixo: some ao ler para baixo, volta ao subir ou ao chegar ao fim. */
@@ -144,7 +145,7 @@ function Bar({ children }: { children: React.ReactNode }) {
     addEventListener('scroll', on, { passive: true });
     return () => removeEventListener('scroll', on);
   }, []);
-  return <nav className={`bar ${hidden ? 'away' : ''}`} aria-label="Acções da story" onFocus={() => setHidden(false)}>{children}</nav>;
+  return <nav className={`bar ${hidden ? 'away' : ''}`} aria-label={t('Story actions')} onFocus={() => setHidden(false)}>{children}</nav>;
 }
 
 function Comments({ slug, asset, onClose, onCount }: { slug: string; asset: string; onClose: () => void; onCount: (n: number) => void }) {
@@ -160,11 +161,11 @@ function Comments({ slug, asset, onClose, onCount }: { slug: string; asset: stri
       requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
     } catch (x) { toast(message(x)); } finally { setBusy(false); }
   };
-  return <Sheet title={asset === GLOBAL ? 'Comentários' : 'Comentários da foto'} onClose={onClose} foot={<form className="comment-form" onSubmit={send}>
-    <input aria-label="O teu nome" placeholder="O teu nome" value={name} required maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
-    <div><textarea aria-label="Comentário" placeholder="Escreve um comentário" value={body} required maxLength={2000} rows={1} onChange={(e) => setBody(e.target.value)} /><Btn type="submit" kind="main" busy={busy} disabled={!name.trim() || !body.trim()}>Enviar</Btn></div>
+  return <Sheet title={asset === GLOBAL ? t('Comments') : t('Comments on the photo')} onClose={onClose} foot={<form className="comment-form" onSubmit={send}>
+    <input aria-label={t('Your name')} placeholder={t('Your name')} value={name} required maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+    <div><textarea aria-label={t('Comment|noun')} placeholder={t('Write a comment')} value={body} required maxLength={2000} rows={1} onChange={(e) => setBody(e.target.value)} /><Btn type="submit" kind="main" busy={busy} disabled={!name.trim() || !body.trim()}>{t('Send')}</Btn></div>
   </form>}>
-    {error ? <Failed text={error.message} retry={reload} /> : !data ? <Loading /> : !data.length ? <p className="note">Ainda ninguém comentou. Sê a primeira pessoa.</p> :
+    {error ? <Failed text={error.message} retry={reload} /> : !data ? <Loading /> : !data.length ? <p className="note">{t('No comments yet. Be the first.')}</p> :
       <ul className="comments">{data.map((c) => <li key={c.id}><p><strong>{c.author_name}</strong> <time dateTime={c.created_at}>{ago(c.created_at)}</time></p><p>{c.body}</p></li>)}</ul>}
     <div ref={end} />
   </Sheet>;
@@ -197,11 +198,11 @@ function Contribute({ slug, onClose }: { slug: string; onClose: () => void }) {
     setBusy(false);
   };
   const left = items.filter((i) => i.state !== 'done').length, done = items.length > 0 && !left;
-  return <Sheet title="Juntar as tuas fotos" onClose={onClose} foot={done ? <Btn kind="main" onClick={onClose}>Fechar</Btn> : <Btn kind="main" busy={busy} disabled={!left} onClick={go}>{busy ? `A enviar, faltam ${left}` : left ? `Enviar ${plural(left, 'ficheiro', 'ficheiros')}` : 'Enviar'}</Btn>}>
-    {done ? <p>Obrigado! As fotos aparecem na story depois de aprovadas.</p> : <>
-      <Field label="O teu nome"><input value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} disabled={busy} /></Field>
-      <label className="btn wide pick-files"><Icon name="photo" />Escolher fotos e vídeos<input type="file" className="sr" accept="image/*,video/*" multiple disabled={busy} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setItems((l) => [...l, ...f.map((file) => ({ file, sent: 0, state: 'wait' as const }))]); }} /></label>
+  return <Sheet title={t('Add your photos')} onClose={onClose} foot={done ? <Btn kind="main" onClick={onClose}>{t('Close')}</Btn> : <Btn kind="main" busy={busy} disabled={!left} onClick={go}>{busy ? t('Sending, {n} left', { n: left }) : left ? t('Send {files}', { files: count(left, 'file') }) : t('Send')}</Btn>}>
+    {done ? <p>{t('Thank you! The photos will show in the story once they’re approved.')}</p> : <>
+      <Field label={t('Your name')}><input value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} disabled={busy} /></Field>
+      <label className="btn wide pick-files"><Icon name="photo" />{t('Choose photos and videos')}<input type="file" className="sr" accept="image/*,video/*" multiple disabled={busy} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; setItems((l) => [...l, ...f.map((file) => ({ file, sent: 0, state: 'wait' as const }))]); }} /></label>
     </>}
-    <ul className="uploads">{items.map((i, n) => <li key={n}><span>{i.file.name}</span>{i.state === 'done' ? <Icon name="check" /> : i.state === 'error' ? <em className="error">{i.error}</em> : busy ? <progress max={i.file.size} value={i.sent} aria-label={i.file.name} /> : <button type="button" aria-label={`Retirar ${i.file.name}`} onClick={() => setItems((l) => l.filter((x) => x !== i))}><Icon name="close" size={18} /></button>}</li>)}</ul>
+    <ul className="uploads">{items.map((i, n) => <li key={n}><span>{i.file.name}</span>{i.state === 'done' ? <Icon name="check" /> : i.state === 'error' ? <em className="error">{i.error}</em> : busy ? <progress max={i.file.size} value={i.sent} aria-label={i.file.name} /> : <button type="button" aria-label={t('Remove {name}', { name: i.file.name })} onClick={() => setItems((l) => l.filter((x) => x !== i))}><Icon name="close" size={18} /></button>}</li>)}</ul>
   </Sheet>;
 }

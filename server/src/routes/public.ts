@@ -15,7 +15,7 @@ const visitor = (req: FastifyRequest) => String(req.headers['x-visitor'] || '').
 
 function assetOf(req: FastifyRequest<A>) {
   const s = openStory(req, req.params.slug);
-  if (!storyAssets(s).has(req.params.asset)) fail(403, 'Esta foto não faz parte da story');
+  if (!storyAssets(s).has(req.params.asset)) fail(403, 'This photo isn’t part of the story');
   return s;
 }
 const imageCache = (s: Story) => (s.password_hash || !s.published ? 'private, max-age=604800' : 'public, max-age=604800');
@@ -58,7 +58,7 @@ export default async function (app: FastifyInstance) {
 
   app.post<S & { Body: { password?: string } }>('/public/:slug/unlock', unlockLimit, async (req, reply) => {
     const s = publicStory(req, req.params.slug);
-    if (s.password_hash && !(await bcrypt.compare(String(req.body?.password || ''), s.password_hash))) fail(401, 'Password errada');
+    if (s.password_hash && !(await bcrypt.compare(String(req.body?.password || ''), s.password_hash))) fail(401, 'Wrong password');
     grant(req, reply, 's', s);
     return { ok: true };
   });
@@ -88,7 +88,7 @@ export default async function (app: FastifyInstance) {
     [...peopleOf(openStory(req, req.params.slug)).values()].sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.assets.length - a.assets.length));
   app.get<{ Params: { slug: string; person: string } }>('/public/:slug/people/:person/thumb', (req, reply) => {
     const s = openStory(req, req.params.slug);
-    if (!peopleOf(s).has(req.params.person)) fail(403, 'Pessoa fora desta story');
+    if (!peopleOf(s).has(req.params.person)) fail(403, 'This person isn’t in the story');
     return sendImage(req, reply, req.params.person, 'person', imageCache(s));
   });
 
@@ -100,7 +100,7 @@ export default async function (app: FastifyInstance) {
   app.post<A & { Body: { author_name?: string; body?: string } }>('/public/:slug/comments/:asset', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const s = req.params.asset === '__story__' ? openStory(req, req.params.slug) : assetOf(req);
     const author = String(req.body?.author_name || '').trim().slice(0, 80), body = String(req.body?.body || '').trim().slice(0, 2000);
-    if (!author || !body) return fail(400, 'Escreve o teu nome e o comentário');
+    if (!author || !body) return fail(400, 'Write your name and the comment');
     const id = randomUUID();
     run('INSERT INTO comments (id, story_id, asset_id, author_name, body) VALUES (?, ?, ?, ?, ?)', id, s.id, req.params.asset, author, body);
     notify(s.created_by, 'new_comment', { story_id: s.id, story_title: s.title, story_slug: s.slug, comment_id: id, asset_id: req.params.asset, author_name: author, body: body.slice(0, 120) });
@@ -108,7 +108,7 @@ export default async function (app: FastifyInstance) {
   });
 
   app.put<A & { Body: { liked?: boolean } }>('/public/:slug/likes/:asset', { config: { rateLimit: { max: 200, timeWindow: '10 minutes' } } }, async (req) => {
-    const s = assetOf(req), fp = visitor(req) || fail(400, 'Visitante em falta');
+    const s = assetOf(req), fp = visitor(req) || fail(400, 'Missing visitor');
     if (req.body?.liked) run('INSERT OR IGNORE INTO likes (id, story_id, asset_id, fingerprint) VALUES (?, ?, ?, ?)', randomUUID(), s.id, req.params.asset, fp);
     else run('DELETE FROM likes WHERE story_id = ? AND asset_id = ? AND fingerprint = ?', s.id, req.params.asset, fp);
     return one('SELECT COUNT(*) AS count FROM likes WHERE story_id = ? AND asset_id = ?', s.id, req.params.asset);
@@ -133,7 +133,7 @@ export default async function (app: FastifyInstance) {
   });
   app.post<S & { Body: { password?: string } }>('/g/:slug/unlock', unlockLimit, async (req, reply) => {
     const g = findGroup(req.params.slug);
-    if (g.password_hash && !(await bcrypt.compare(String(req.body?.password || ''), g.password_hash))) fail(401, 'Password errada');
+    if (g.password_hash && !(await bcrypt.compare(String(req.body?.password || ''), g.password_hash))) fail(401, 'Wrong password');
     grant(req, reply, 'g', g);
     return { ok: true };
   });

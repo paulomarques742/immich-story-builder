@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { fail, openGroup, storyAssets } from '../access.ts';
 import { all, parseJson, type Group, type Story } from '../db.ts';
 import { immich, isId, sendImage } from '../immich.ts';
-import { plain, translate } from '../lib/pt-en.ts';
+import { langOf } from '../i18n.ts';
+import { translate } from '../lib/pt-en.ts';
 import { getMeta, publicMeta, readMeta } from '../meta.ts';
 
 type S = { Params: { slug: string } };
@@ -22,10 +23,11 @@ const peopleIn = (json: string) => parseJson<{ id: string; name: string }[]>(jso
 // O Immich ordena a biblioteca inteira por semelhança e não diz quão bom é cada resultado. Contam só as fotos
 // do grupo que ficam entre as mais parecidas de toda a biblioteca: sem nada parecido, não aparece nada.
 const recent = new Map<string, { at: number; ids: Promise<string[]> }>();
+/** `q` já em inglês. */
 function similar(q: string, people: string[] = []) {
-  const key = [plain(q), ...people].join('/'), hit = recent.get(key);
+  const key = [q.toLowerCase(), ...people].join('/'), hit = recent.get(key);
   if (hit && Date.now() - hit.at < 600_000) return hit.ids;
-  const ids = people.length ? immich.similar(translate(q), 1, people) : immich.similar(translate(q), 4);
+  const ids = people.length ? immich.similar(q, 1, people) : immich.similar(q, 4);
   ids.catch(() => recent.delete(key));
   recent.delete(key); recent.set(key, { at: Date.now(), ids });
   if (recent.size > 30) recent.delete(recent.keys().next().value!);
@@ -50,17 +52,18 @@ export default async function (app: FastifyInstance) {
 
   app.get<{ Params: { slug: string; person: string } }>('/g/:slug/people/:person/thumb', (req, reply) => {
     const g = openGroup(req, req.params.slug), { person } = req.params;
-    if (!isId(person) || ![...readMeta(groupAssets(g).keys()).values()].some((m) => m.people.includes(person))) fail(403, 'Pessoa fora deste grupo');
+    if (!isId(person) || ![...readMeta(groupAssets(g).keys()).values()].some((m) => m.people.includes(person))) fail(403, 'This person isn’t in the group');
     return sendImage(req, reply, person, 'person', `${g.password_hash ? 'private' : 'public'}, max-age=604800`);
   });
 
   app.get<S & { Querystring: { q?: string; people?: string } }>('/g/:slug/search', { config: { rateLimit: { max: 120, timeWindow: '10 minutes' } } }, async (req) => {
     const assets = groupAssets(openGroup(req, req.params.slug)), meta = await getMeta(assets.keys(), 2500);
     const q = String(req.query.q ?? '').trim().slice(0, 200), people = String(req.query.people ?? '').split(',').filter(isId).slice(0, 10);
-    if (!q && !people.length) return fail(400, 'Escreve o que procuras ou escolhe uma pessoa');
+    if (!q && !people.length) return fail(400, 'Type what you’re looking for or choose a person');
+    const said = translate(q, langOf(req));
     let ids = [...assets.keys()];
     if (people.length) ids = ids.filter((id) => { const m = meta.get(id); return !!m && people.every((p) => m.people.includes(p)); });
-    if (q) { const pool = new Set(ids); ids = pool.size ? (await (people.length ? similarWith(q, people) : similar(q))).filter((id) => pool.has(id)) : []; }
+    if (q) { const pool = new Set(ids); ids = pool.size ? (await (people.length ? similarWith(said, people) : similar(said))).filter((id) => pool.has(id)) : []; }
     else ids.sort((a, b) => (meta.get(b)?.taken_at ?? '').localeCompare(meta.get(a)?.taken_at ?? ''));
     const shown = ids.slice(0, MAX), out = publicMeta(new Map(shown.flatMap((id) => (meta.has(id) ? [[id, meta.get(id)!] as const] : []))));
     for (const m of Object.values(out)) m.lat = m.lng = m.city = m.country = null;

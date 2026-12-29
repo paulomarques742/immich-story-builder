@@ -16,7 +16,7 @@ if (existed && from < SCHEMA_VERSION && db.prepare("SELECT 1 FROM sqlite_master 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backup = path.join(env.dataDir, `backup-v${from || 1}-${stamp}.sqlite`);
   db.prepare('VACUUM INTO ?').run(backup); // cópia consistente, WAL incluído
-  console.log(`[db] Cópia de segurança antes da migração: ${backup}`);
+  console.log(`[db] Backup before migrating: ${backup}`);
 }
 
 db.pragma('journal_mode = WAL');
@@ -40,6 +40,7 @@ db.transaction(() => {
   addColumns('users', { approved: 'INTEGER DEFAULT 1' });
   // v2: revisão da story (gravação automática sem perder alterações de outra janela)
   addColumns('stories', { rev: 'INTEGER NOT NULL DEFAULT 0' });
+  addColumns('push_subs', { lang: 'TEXT' });
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 })();
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { api, ApiError, get, newId, store } from '../lib/api.ts';
 import type { Block, Content, Meta, MetaMap, Story } from '../lib/types.ts';
 import { blockPhotos } from '../story/model.ts';
+import { t } from '../lib/i18n.ts';
 
 type H = { past: Block[][]; now: Block[]; future: Block[][]; key: string; at: number };
 type Act = { t: 'set'; blocks: Block[]; key?: string } | { t: 'load'; blocks: Block[] } | { t: 'undo' } | { t: 'redo' };
@@ -100,7 +101,7 @@ export function useDoc(id: string) {
   const resolve = async (mine: boolean) => { if (mine) { stuck.current = false; rev.current = null; saved.current = []; await flush(); } else await load(true); };
   const importAlbums = async (album_ids: string[]) => {
     await flush();
-    if (now.current !== saved.current) throw new ApiError(0, 'Há alterações por guardar. Tenta de novo daqui a pouco.');
+    if (now.current !== saved.current) throw new ApiError(0, t('There are unsaved changes. Try again in a moment.'));
     const r = await api<{ rev: number; blocks: Block[]; meta: MetaMap }>('POST', `/stories/${id}/import-album`, { album_ids });
     rev.current = r.rev; saved.current = r.blocks; setMeta((m) => ({ ...m, ...r.meta })); set(r.blocks);
     setStory(await get<Loaded>(`/stories/${id}`).then((d) => d.story));

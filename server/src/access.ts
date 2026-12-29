@@ -3,12 +3,15 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { all, one, parseJson, type Group, type Story, type User } from './db.ts';
 import { env } from './env.ts';
+import type { Vars } from './i18n.ts';
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, msg: string) { super(msg); this.status = status; }
+  vars?: Vars;
+  constructor(status: number, msg: string, vars?: Vars) { super(msg); this.status = status; this.vars = vars; }
 }
-export const fail = (status: number, msg: string): never => { throw new HttpError(status, msg); };
+/** `msg` em inglês; quem responde traduz (index.ts). */
+export const fail = (status: number, msg: string, vars?: Vars): never => { throw new HttpError(status, msg, vars); };
 
 const DAYS30 = 30 * 86_400;
 // Quem instalou a story ou o grupo volta de meses a meses, por um aviso: não deve ter de repetir a password.
@@ -32,10 +35,10 @@ export function currentUser(req: FastifyRequest): User | null {
   const user = p?.sub ? one<User>('SELECT * FROM users WHERE id = ?', p.sub) : undefined;
   return user?.approved ? user : null;
 }
-export const requireUser = (req: FastifyRequest): User => currentUser(req) ?? fail(401, 'Sessão expirada');
+export const requireUser = (req: FastifyRequest): User => currentUser(req) ?? fail(401, 'Session expired');
 export function requireAdmin(req: FastifyRequest): User {
   const u = requireUser(req);
-  return u.role === 'admin' ? u : fail(403, 'Só para administradores');
+  return u.role === 'admin' ? u : fail(403, 'Administrators only');
 }
 export const safeUser = ({ id, email, name, role, created_at }: User) => ({ id, email, name, role, created_at });
 
@@ -43,13 +46,13 @@ export const canEdit = (u: User | null, row: { created_by: string | null }) => !
 
 export function ownStory(req: FastifyRequest, id: string): Story {
   const u = requireUser(req);
-  const s = one<Story>('SELECT * FROM stories WHERE id = ?', id) ?? fail(404, 'Story não encontrada');
-  return canEdit(u, s) ? s : fail(403, 'Sem permissão');
+  const s = one<Story>('SELECT * FROM stories WHERE id = ?', id) ?? fail(404, 'Story not found');
+  return canEdit(u, s) ? s : fail(403, 'Not allowed');
 }
 export function ownGroup(req: FastifyRequest, id: string): Group {
   const u = requireUser(req);
-  const g = one<Group>('SELECT * FROM share_groups WHERE id = ?', id) ?? fail(404, 'Grupo não encontrado');
-  return canEdit(u, g) ? g : fail(403, 'Sem permissão');
+  const g = one<Group>('SELECT * FROM share_groups WHERE id = ?', id) ?? fail(404, 'Group not found');
+  return canEdit(u, g) ? g : fail(403, 'Not allowed');
 }
 
 // ── Acesso de quem vê ─────────────────────────────────────────────
@@ -74,11 +77,11 @@ export function grant(req: FastifyRequest, reply: FastifyReply, kind: 's' | 'g',
 
 export const groupUnlocked = (req: FastifyRequest, g: Group) => !g.password_hash || grants(req).g[g.id] === stamp(g.password_hash);
 
-export const findGroup = (slug: string) => one<Group>('SELECT * FROM share_groups WHERE slug = ?', slug) ?? fail(404, 'Grupo não encontrado');
+export const findGroup = (slug: string) => one<Group>('SELECT * FROM share_groups WHERE slug = ?', slug) ?? fail(404, 'Group not found');
 export const groupOpen = (req: FastifyRequest, g: Group) => groupUnlocked(req, g) || canEdit(currentUser(req), g);
 export function openGroup(req: FastifyRequest, slug: string): Group {
   const g = findGroup(slug);
-  return groupOpen(req, g) ? g : fail(403, 'Grupo protegido por password');
+  return groupOpen(req, g) ? g : fail(403, 'This group is protected by a password');
 }
 
 export function storyUnlocked(req: FastifyRequest, s: Story): boolean {
@@ -97,13 +100,13 @@ export function storyUnlocked(req: FastifyRequest, s: Story): boolean {
 export function publicStory(req: FastifyRequest, slug: string): Story {
   const s = one<Story>('SELECT * FROM stories WHERE slug = ?', slug);
   // Rascunhos só são visíveis (pré-visualização) para quem os pode editar.
-  if (!s || (!s.published && !canEdit(currentUser(req), s))) return fail(404, 'Story não encontrada');
+  if (!s || (!s.published && !canEdit(currentUser(req), s))) return fail(404, 'Story not found');
   return s;
 }
 /** Todo o conteúdo de uma story (fotos, comentários, pessoas…) passa por aqui, não só os blocos. */
 export function openStory(req: FastifyRequest, slug: string): Story {
   const s = publicStory(req, slug);
-  return storyUnlocked(req, s) ? s : fail(403, 'Story protegida por password');
+  return storyUnlocked(req, s) ? s : fail(403, 'This story is protected by a password');
 }
 
 export function blockAssets(blocks: { type: string; content: unknown }[]): string[] {

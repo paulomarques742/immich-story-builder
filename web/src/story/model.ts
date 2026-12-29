@@ -1,5 +1,6 @@
 import { locate } from '../../../server/src/lib/places.ts';
 import type { Block, MetaMap, ThemeConfig } from '../lib/types.ts';
+import { locale, t } from '../lib/i18n.ts';
 
 export type Stop = { day: string; time: string; date: string; city: string | null; asset: string };
 export type Chapter = { id: string; title: string; divider: Block | null; index: number; blocks: Block[]; color: string | null; stops: Map<string, Stop> };
@@ -10,6 +11,8 @@ export const blockPhotos = (b: Block): string[] =>
 
 export const captionOf = (b: Block, id: string) =>
   b.content.captions?.[id] || (b.type === 'grid' ? (b.content.asset_ids?.length === 1 ? b.content.caption : '') : b.content.caption || b.content.title) || '';
+
+export const openLabel = (video: boolean, text?: string) => (text ? t(video ? 'Open video: {text}' : 'Open photo: {text}', { text }) : t(video ? 'Open video' : 'Open photo'));
 
 /** Todas as fotos e vídeos por ordem de leitura, sem repetições, para o visualizador. */
 export function allShots(blocks: Block[], meta: MetaMap): Shot[] {
@@ -24,7 +27,7 @@ export function stopOf(b: Block, meta: MetaMap): Stop | null {
   // A hora já vem no fuso do local da foto: lê-se tal como está, sem converter.
   const d = new Date(`${at.slice(0, 19)}Z`);
   if (Number.isNaN(+d)) return null;
-  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('pt-PT', { ...o, timeZone: 'UTC' });
+  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale, { ...o, timeZone: 'UTC' });
   const week = f({ weekday: 'long' }).replace('-feira', '');
   return { day: at.slice(0, 10), time: at.slice(11, 16), date: `${week[0]!.toUpperCase()}${week.slice(1)}, ${f({ day: 'numeric', month: 'long' })}`, city: meta[id]!.city, asset: id };
 }

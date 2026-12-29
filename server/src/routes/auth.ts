@@ -14,17 +14,17 @@ export default async function (app: FastifyInstance) {
     const user = one<User>('SELECT * FROM users WHERE email = ? COLLATE NOCASE', email);
     // Compara sempre, exista ou não a conta, para o tempo de resposta não a denunciar.
     const ok = await bcrypt.compare(password, user?.password_hash || NOBODY);
-    if (!user || !ok) return fail(401, 'Email ou password errados');
-    if (!user.approved) return fail(403, 'A tua conta ainda espera aprovação do administrador');
+    if (!user || !ok) return fail(401, 'Wrong email or password');
+    if (!user.approved) return fail(403, 'Your account is still waiting for the administrator’s approval');
     startSession(req, reply, user.id);
     return { user: safeUser(user) };
   });
 
   app.post<{ Body: { email?: string; password?: string; name?: string } }>('/auth/register', slow, async (req, reply) => {
     const email = String(req.body?.email || '').trim().toLowerCase(), name = String(req.body?.name || '').trim(), password = String(req.body?.password || '');
-    if (!/^\S+@\S+$/.test(email) || !name) return fail(400, 'Preenche o nome e um email válido');
-    if (password.length < 8) return fail(400, 'A password precisa de pelo menos 8 caracteres');
-    if (one('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE', email)) return fail(409, 'Já existe uma conta com esse email');
+    if (!/^\S+@\S+$/.test(email) || !name) return fail(400, 'Fill in your name and a valid email');
+    if (password.length < 8) return fail(400, 'The password needs at least 8 characters');
+    if (one('SELECT 1 FROM users WHERE email = ? COLLATE NOCASE', email)) return fail(409, 'There’s already an account with that email');
     const admin = !!env.adminEmail && email === env.adminEmail;
     const id = randomUUID();
     run('INSERT INTO users (id, email, name, password_hash, role, approved) VALUES (?, ?, ?, ?, ?, ?)',
@@ -46,12 +46,12 @@ export default async function (app: FastifyInstance) {
   });
   app.post<{ Params: { id: string } }>('/admin/users/:id/approve', async (req) => {
     requireAdmin(req);
-    if (!run('UPDATE users SET approved = 1 WHERE id = ?', req.params.id).changes) fail(404, 'Utilizador não encontrado');
+    if (!run('UPDATE users SET approved = 1 WHERE id = ?', req.params.id).changes) fail(404, 'User not found');
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>('/admin/users/:id', async (req) => {
     const me = requireAdmin(req);
-    if (req.params.id === me.id) fail(400, 'Não podes eliminar a tua própria conta');
+    if (req.params.id === me.id) fail(400, 'You can’t delete your own account');
     // As stories e os grupos passam para o administrador, para os links partilhados continuarem a funcionar.
     db.transaction(() => {
       run('UPDATE stories SET created_by = ? WHERE created_by = ?', me.id, req.params.id);

@@ -30,6 +30,8 @@ services:
       ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
       # Public address, for example https://stories.example.com
       PUBLIC_URL: "${PUBLIC_URL:-}"
+      # Language of link previews: en or pt.
+      DEFAULT_LANG: "${DEFAULT_LANG:-en}"
       CACHE_MAX_MB: "${CACHE_MAX_MB:-2048}"
       TZ: "${TZ:-Europe/Lisbon}"
     x-casaos:

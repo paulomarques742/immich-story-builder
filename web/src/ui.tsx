@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { lang, setLang, t } from './lib/i18n.ts';
 
 const PATHS: Record<string, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />, next: <path d="M9 5l7 7-7 7" />, close: <path d="M6 6l12 12M18 6L6 18" />, plus: <path d="M12 5v14M5 12h14" />, check: <path d="M5 12.500l4.500 4.500L19 7.500" />,
@@ -45,7 +46,7 @@ export function Sheet({ title, onClose, children, foot, full, head }: { title: s
       <header onPointerDown={(e) => { if ((e.target as Element).closest('button, input') || e.pointerType === 'mouse') return; start.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (start.current !== null) drag(e.clientY - start.current); }}
         onPointerUp={(e) => { if (start.current === null) return; const y = e.clientY - start.current; start.current = null; if (y > 90) onClose(); else drag(0); }} onPointerCancel={() => { start.current = null; drag(0); }}>
-        <h2 id={id}>{title}</h2><Btn icon="close" label="Fechar" kind="plain" onClick={onClose} />
+        <h2 id={id}>{title}</h2><Btn icon="close" label={t('Close')} kind="plain" onClick={onClose} />
       </header>
       {head}
       <div className="sheet-body">{children}</div>
@@ -65,8 +66,8 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   return <fieldset className="choice"><legend>{label}</legend><div>{options.map(([v, text]) => <label key={v}><input type="radio" name={name} checked={v === value} onChange={() => onChange(v)} /><span>{text}</span></label>)}</div></fieldset>;
 }
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>;
-export const Loading = () => <div className="loading"><span className="spin" /><span className="sr">A carregar</span></div>;
-export const Failed = ({ text, retry }: { text: string; retry?: () => void }) => <Empty title={text}>{retry && <Btn kind="main" onClick={retry}>Tentar de novo</Btn>}</Empty>;
+export const Loading = () => <div className="loading"><span className="spin" /><span className="sr">{t('Loading')}</span></div>;
+export const Failed = ({ text, retry }: { text: string; retry?: () => void }) => <Empty title={text}>{retry && <Btn kind="main" onClick={retry}>{t('Try again')}</Btn>}</Empty>;
 
 // ── Avisos e confirmações ─────────────────────────────────────────
 type Ask = { title: string; text?: string; action: string; danger?: boolean; done: (ok: boolean) => void };
@@ -88,6 +89,9 @@ export function Notices() {
   const answer = (ok: boolean) => { ask?.done(ok); setAsk(null); };
   return <>
     {msg && <div className="toast" role="status" ref={pop} popover="manual">{msg.t}</div>}
-    {ask && <Sheet title={ask.title} onClose={() => answer(false)} foot={<><Btn onClick={() => answer(false)}>Cancelar</Btn><Btn kind={ask.danger ? 'danger' : 'main'} onClick={() => answer(true)}>{ask.action}</Btn></>}>{ask.text && <p>{ask.text}</p>}</Sheet>}
+    {ask && <Sheet title={ask.title} onClose={() => answer(false)} foot={<><Btn onClick={() => answer(false)}>{t('Cancel')}</Btn><Btn kind={ask.danger ? 'danger' : 'main'} onClick={() => answer(true)}>{ask.action}</Btn></>}>{ask.text && <p>{ask.text}</p>}</Sheet>}
   </>;
 }
+
+/** Passa para a outra língua. O nome aparece nessa língua, para quem não percebe a actual. */
+export const LangSwitch = () => { const to = lang === 'pt' ? 'en' : 'pt'; return <button type="button" className="lang" lang={to} onClick={() => setLang(to)}>{to === 'pt' ? 'Português' : 'English'}</button>; };

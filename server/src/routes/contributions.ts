@@ -19,7 +19,7 @@ type Contribution = { id: string; story_id: string; immich_asset_id: string | nu
 
 function contribStory(req: FastifyRequest, slug: string) {
   const s = openStory(req, slug);
-  if (!s.published || !s.password_hash || !s.contributions_enabled) fail(400, 'Esta story não aceita contribuições');
+  if (!s.published || !s.password_hash || !s.contributions_enabled) fail(400, 'This story doesn’t accept contributions');
   return s;
 }
 
@@ -29,31 +29,31 @@ export default async function (app: FastifyInstance) {
 
   const find = (req: FastifyRequest, slug: string, id: string) => {
     const s = contribStory(req, slug);
-    return { s, u: one<Upload>('SELECT * FROM uploads WHERE id = ? AND story_id = ?', id, s.id) ?? fail(404, 'Envio não encontrado') };
+    return { s, u: one<Upload>('SELECT * FROM uploads WHERE id = ? AND story_id = ?', id, s.id) ?? fail(404, 'Upload not found') };
   };
 
   app.post<{ Params: { slug: string }; Body: Record<string, any> }>('/public/:slug/uploads', { config: { rateLimit: { max: 100, timeWindow: '10 minutes' } } }, async (req) => {
     const s = contribStory(req, req.params.slug), b = req.body || {}, size = Number(b.size);
-    if (!/^(image|video)\//.test(String(b.mime))) fail(415, 'Só são aceites fotos e vídeos');
-    if (!Number.isInteger(size) || size <= 0) fail(400, 'Ficheiro vazio');
-    if (size > env.contribMaxBytes) fail(413, `Ficheiro demasiado grande (máximo ${env.contribMaxBytes / 1048576} MB)`);
+    if (!/^(image|video)\//.test(String(b.mime))) fail(415, 'Only photos and videos are accepted');
+    if (!Number.isInteger(size) || size <= 0) fail(400, 'Empty file');
+    if (size > env.contribMaxBytes) fail(413, 'The file is too large (maximum {n} MB)', { n: env.contribMaxBytes / 1048576 });
     const id = randomUUID(), at = new Date(Number(b.modified) || Date.now());
     await fsp.writeFile(path.join(dir, id), '');
     run('INSERT INTO uploads (id, story_id, original_name, mime_type, size, modified_at, uploader_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      id, s.id, path.basename(String(b.name || 'foto')).slice(0, 200), String(b.mime).slice(0, 100), size, (Number.isNaN(+at) ? new Date() : at).toISOString(), String(b.uploader_name || '').trim().slice(0, 80) || null, Date.now());
+      id, s.id, path.basename(String(b.name || 'photo')).slice(0, 200), String(b.mime).slice(0, 100), size, (Number.isNaN(+at) ? new Date() : at).toISOString(), String(b.uploader_name || '').trim().slice(0, 80) || null, Date.now());
     return { id, chunk: 8 * 1024 * 1024 };
   });
 
   app.put<{ Params: { slug: string; id: string }; Querystring: { offset?: string } }>('/public/:slug/uploads/:id', { config: { rateLimit: { max: 2000, timeWindow: '10 minutes' } } }, async (req) => {
     const { u } = find(req, req.params.slug, req.params.id);
     const file = path.join(dir, u.id), have = (await fsp.stat(file)).size, offset = Number(req.query.offset);
-    if (offset > have || !Number.isInteger(offset) || offset < 0) fail(409, 'Parte fora de ordem');
+    if (offset > have || !Number.isInteger(offset) || offset < 0) fail(409, 'Part out of order');
     let written = offset;
     await fsp.truncate(file, offset); // uma parte repetida substitui a tentativa anterior
     await pipeline(req.body as Readable, async function* (src: AsyncIterable<Buffer>) {
       for await (const c of src) {
         written += c.length;
-        if (written > u.size || written - offset > CHUNK) fail(413, 'Parte demasiado grande');
+        if (written > u.size || written - offset > CHUNK) fail(413, 'Part too large');
         yield c;
       }
     }, fs.createWriteStream(file, { flags: 'r+', start: offset }));
@@ -62,14 +62,14 @@ export default async function (app: FastifyInstance) {
 
   app.post<{ Params: { slug: string; id: string } }>('/public/:slug/uploads/:id/complete', async (req, reply) => {
     const { s, u } = find(req, req.params.slug, req.params.id), file = path.join(dir, u.id);
-    if ((await fsp.stat(file)).size !== u.size) fail(409, 'O envio ficou incompleto');
+    if ((await fsp.stat(file)).size !== u.size) fail(409, 'The upload is incomplete');
     const assetId = await immich.upload(file, { name: u.original_name, mime: u.mime_type, createdAt: u.modified_at!, deviceAssetId: `contribution-${u.id}` });
-    await immich.addToContribAlbum(assetId).catch((e) => console.warn('[contrib] álbum:', e.message));
+    await immich.addToContribAlbum(assetId).catch((e) => console.warn('[contrib] album:', e.message));
     const id = randomUUID();
     run('INSERT INTO contributions (id, story_id, immich_asset_id, original_name, mime_type, uploader_name) VALUES (?, ?, ?, ?, ?, ?)', id, s.id, assetId, u.original_name, u.mime_type, u.uploader_name);
     run('DELETE FROM uploads WHERE id = ?', u.id);
     await fsp.rm(file, { force: true });
-    notify(s.created_by, 'new_contribution', { story_id: s.id, story_title: s.title, story_slug: s.slug, author_name: u.uploader_name || 'Alguém' });
+    notify(s.created_by, 'new_contribution', { story_id: s.id, story_title: s.title, story_slug: s.slug, author_name: u.uploader_name || '' });
     return reply.code(201).send({ id, status: 'pending' });
   });
 
@@ -79,11 +79,11 @@ export default async function (app: FastifyInstance) {
 
   const mine = (req: FastifyRequest, id: string, cid: string) => {
     ownStory(req, id);
-    return one<Contribution>('SELECT * FROM contributions WHERE id = ? AND story_id = ?', cid, id) ?? fail(404, 'Contribuição não encontrada');
+    return one<Contribution>('SELECT * FROM contributions WHERE id = ? AND story_id = ?', cid, id) ?? fail(404, 'Contribution not found');
   };
   app.patch<{ Params: { id: string; cid: string }; Body: { status?: string } }>('/stories/:id/contributions/:cid', async (req) => {
     const c = mine(req, req.params.id, req.params.cid), status = req.body?.status;
-    if (status !== 'approved' && status !== 'rejected') return fail(400, 'Estado inválido');
+    if (status !== 'approved' && status !== 'rejected') return fail(400, 'Invalid status');
     run('UPDATE contributions SET status = ? WHERE id = ?', status, c.id);
     if (status === 'approved' && c.immich_asset_id) run("INSERT OR IGNORE INTO story_assets (story_id, asset_id, album_id) VALUES (?, ?, 'contribution')", c.story_id, c.immich_asset_id);
     return { id: c.id, status };

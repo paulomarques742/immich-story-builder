@@ -12,7 +12,7 @@ const groupOut = ({ password_hash, ...g }: Group) => ({
 });
 const reload = (id: string) => groupOut(one<Group>('SELECT * FROM share_groups WHERE id = ?', id)!);
 const scope = (u: User) => (u.role === 'admin' ? { sql: '1 = 1', p: [] } : { sql: 's.created_by = ?', p: [u.id] });
-const uniqueIds = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))] : fail(400, 'Lista em falta'));
+const uniqueIds = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))] : fail(400, 'Missing list'));
 
 // Grupos de partilha, comentários, actividade e notificações
 export default async function (app: FastifyInstance) {
@@ -22,16 +22,16 @@ export default async function (app: FastifyInstance) {
   });
   app.post<{ Body: { name?: string } }>('/groups', async (req, reply) => {
     const u = requireUser(req), name = String(req.body?.name || '').trim(), slug = slugify(name);
-    if (!validSlug(slug)) return fail(400, 'Escolhe um nome com pelo menos duas letras');
-    if (one('SELECT 1 FROM share_groups WHERE slug = ?', slug)) return fail(409, 'Já existe um grupo com esse link');
+    if (!validSlug(slug)) return fail(400, 'Choose a name with at least two letters');
+    if (one('SELECT 1 FROM share_groups WHERE slug = ?', slug)) return fail(409, 'There’s already a group with that link');
     const id = randomUUID();
     run('INSERT INTO share_groups (id, slug, name, created_by) VALUES (?, ?, ?, ?)', id, slug, name, u.id);
     return reply.code(201).send(reload(id));
   });
   app.put<Id & { Body: { name?: string; description?: string; slug?: string } }>('/groups/:id', async (req) => {
     const g = ownGroup(req, req.params.id), b = req.body || {}, slug = b.slug ?? g.slug;
-    if (!validSlug(slug)) fail(400, 'Link inválido');
-    if (one('SELECT 1 FROM share_groups WHERE slug = ? AND id != ?', slug, g.id)) fail(409, 'Esse link já está em uso');
+    if (!validSlug(slug)) fail(400, 'Invalid link');
+    if (one('SELECT 1 FROM share_groups WHERE slug = ? AND id != ?', slug, g.id)) fail(409, 'That link is already in use');
     run('UPDATE share_groups SET name = ?, description = ?, slug = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
       b.name?.trim() || g.name, b.description !== undefined ? b.description.trim() || null : g.description, slug, g.id);
     return reload(g.id);
@@ -49,7 +49,7 @@ export default async function (app: FastifyInstance) {
     const u = requireUser(req), g = ownGroup(req, req.params.id), ids = uniqueIds(req.body?.story_ids);
     const had = groupOut(g).story_ids;
     // As que já lá estavam podem ser de outra pessoa; só as novas têm de ser minhas.
-    for (const id of ids) if (!had.includes(id) && !canEdit(u, one<Story>('SELECT * FROM stories WHERE id = ?', id) ?? fail(400, 'Story não encontrada'))) fail(403, 'Sem permissão');
+    for (const id of ids) if (!had.includes(id) && !canEdit(u, one<Story>('SELECT * FROM stories WHERE id = ?', id) ?? fail(400, 'Story not found'))) fail(403, 'Not allowed');
     db.transaction(() => {
       for (const id of had) if (!ids.includes(id)) unlink.run(g.id, id);
       for (const id of ids) link.run(g.id, id);
@@ -67,7 +67,7 @@ export default async function (app: FastifyInstance) {
 
   // ── Comentários ─────────────────────────────────────────────────
   app.delete<Id>('/comments/:id', async (req) => {
-    const c = one<{ id: string; story_id: string }>('SELECT * FROM comments WHERE id = ?', req.params.id) ?? fail(404, 'Comentário não encontrado');
+    const c = one<{ id: string; story_id: string }>('SELECT * FROM comments WHERE id = ?', req.params.id) ?? fail(404, 'Comment not found');
     ownStory(req, c.story_id);
     run('DELETE FROM comments WHERE id = ?', c.id);
     return { ok: true };

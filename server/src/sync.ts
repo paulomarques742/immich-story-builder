@@ -30,7 +30,7 @@ export async function syncOnce() {
       }
       if (!fresh.size) continue;
       const list = [...fresh.values()].sort((a, b) => (a.fileCreatedAt || '').localeCompare(b.fileCreatedAt || ''));
-      console.log(`[sync] "${s.title}": ${list.length} foto(s) nova(s)`);
+      console.log(`[sync] "${s.title}": ${list.length} new`);
       if (s.sync_mode === 'auto') {
         const photos = list.filter((a) => a.type !== 'VIDEO').map((a) => a.id);
         appendBlocks(s.id, [

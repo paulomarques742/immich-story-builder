@@ -2,10 +2,11 @@ import PhotoSwipe from 'photoswipe';
 import 'photoswipe/style.css';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { plural, type Media } from '../lib/api.ts';
+import { type Media } from '../lib/api.ts';
 import type { MetaMap } from '../lib/types.ts';
 import { Btn, Icon } from '../ui.tsx';
 import type { Shot } from './model.ts';
+import { count, t } from '../lib/i18n.ts';
 
 type Props = {
   shots: Shot[]; start: string; meta: MetaMap; media: Media; liked?: Set<string>; likes?: Record<string, number>; comments?: Record<string, number>; paused: boolean;
@@ -32,7 +33,7 @@ export default function Lightbox(p: Props) {
     let gone = false; // destroy() passa sempre por close(): só conta como fechar se este componente ainda existir
     const pswp = new PhotoSwipe({
       dataSource, index: Math.max(0, shots.findIndex((s) => s.id === p.start)), bgOpacity: 1, showHideAnimationType: 'fade', trapFocus: false, loop: false, preload: [1, 2],
-      close: false, zoom: false, counter: false, arrowPrevTitle: 'Anterior', arrowNextTitle: 'Seguinte', errorMsg: 'Não foi possível abrir esta foto',
+      close: false, zoom: false, counter: false, arrowPrevTitle: t('Previous'), arrowNextTitle: t('Next'), errorMsg: t('This photo couldn’t be opened'),
       secondaryZoomLevel: (z) => z.fit * 2.5, maxZoomLevel: (z) => z.fit * 5, bgClickAction: 'toggle-controls', tapAction: 'toggle-controls',
       doubleTapAction: p.onLike ? () => { live.current.onLike!(shots[pswp.currIndex]!.id, true); setBurst((n) => n + 1); } : 'zoom',
     });
@@ -63,13 +64,13 @@ export default function Lightbox(p: Props) {
   if (!shot) return null;
   const liked = !!p.liked?.has(cur), likes = p.likes?.[cur] ?? 0, comments = p.comments?.[cur] ?? 0;
   return createPortal(<div className="lb">
-    <div className="lb-top"><span>{at + 1} de {p.shots.length}</span><Btn icon="close" label="Fechar" kind="plain" onClick={() => { const b = box.current; if (b) whenOpen(b, () => b.close()); }} /></div>
+    <div className="lb-top"><span>{t('{n} of {total}', { n: at + 1, total: p.shots.length })}</span><Btn icon="close" label={t('Close')} kind="plain" onClick={() => { const b = box.current; if (b) whenOpen(b, () => b.close()); }} /></div>
     {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={110} fill /></span>}
     <div className="lb-foot">
       {shot.caption && <p>{shot.caption}</p>}
-      <div>{p.link?.(cur)}{p.onLike && <button type="button" className={liked ? 'liked' : ''} aria-pressed={liked} aria-label={`Gosto${likes ? `, ${likes}` : ''}`} onClick={() => p.onLike!(cur)}><Icon name="heart" size={26} fill={liked} />{likes || ''}</button>}
-        {p.onComments && <button type="button" onClick={() => p.onComments!(cur)}><Icon name="chat" size={26} />{comments ? plural(comments, 'comentário', 'comentários') : 'Comentar'}</button>}
-        <a href={p.media.original(cur)} download aria-label="Descarregar original"><Icon name="download" size={26} /></a></div>
+      <div>{p.link?.(cur)}{p.onLike && <button type="button" className={liked ? 'liked' : ''} aria-pressed={liked} aria-label={likes ? t('Like, {n}', { n: likes }) : t('Like')} onClick={() => p.onLike!(cur)}><Icon name="heart" size={26} fill={liked} />{likes || ''}</button>}
+        {p.onComments && <button type="button" onClick={() => p.onComments!(cur)}><Icon name="chat" size={26} />{comments ? count(comments, 'comment') : t('Comment')}</button>}
+        <a href={p.media.original(cur)} download aria-label={t('Download original')}><Icon name="download" size={26} /></a></div>
     </div>
   </div>, root);
 }

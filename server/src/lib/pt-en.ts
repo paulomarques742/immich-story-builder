@@ -33,13 +33,20 @@ function forms(w: string) {
   return out;
 }
 
-export function translate(q: string) {
+/**
+ * Quem usa a aplicação em inglês também pode escrever em português, mas aí só conta o que não se confunde com inglês:
+ * expressões, palavras com acento e palavras inteiras com mais de três letras. "no", "as" ou "gala" ficam como estão.
+ */
+const english = new Set(pairs.flatMap(([, en]) => en.split(' ')));
+const sure = (said: string, key: string) => said !== key || said.includes(' ') || (said.length > 3 && !english.has(said));
+
+export function translate(q: string, lang: 'en' | 'pt' = 'pt') {
   const list = q.trim().split(/\s+/), out: string[] = [];
   for (let i = 0; i < list.length;) {
     let n = Math.min(LONGEST, list.length - i), hit: string | undefined;
     for (; n > 0; n--) {
       const said = list.slice(i, i + n).join(' ').toLowerCase().replace(/[.,;!?]+$/, ''), key = plain(said);
-      hit = exact.get(said) ?? (n > 1 ? words.get(key) : forms(key).map((f) => words.get(f)).find((x) => x !== undefined));
+      hit = lang === 'en' && !sure(said, key) ? undefined : exact.get(said) ?? (n > 1 || (lang === 'en' && said === key) ? words.get(key) : forms(key).map((f) => words.get(f)).find((x) => x !== undefined));
       if (hit !== undefined) break;
     }
     out.push(hit ?? list[i]!);

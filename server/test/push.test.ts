@@ -37,10 +37,10 @@ after(async () => {
 
 const calm = () => { run("UPDATE stories SET updated_at = datetime('now', '-1 hour')"); run("UPDATE share_group_stories SET added_at = datetime('now', '-1 hour')"); };
 const add = (s: string, ...n: number[]) => appendBlocks(s, [{ type: 'grid', content: { asset_ids: n.map(A) } }]);
-const device = (kind: 's' | 'g', id: string, name: string) => {
+const device = (kind: 's' | 'g', id: string, name: string, lang: 'en' | 'pt' | null = null) => {
   const ecdh = createECDH('prime256v1'), auth = randomBytes(16); ecdh.generateKeys(); devices.set(`/${name}`, { ecdh, auth });
   const row = one<any>(`SELECT * FROM ${kind === 's' ? 'stories' : 'share_groups'} WHERE id = ?`, id)!;
-  subscribe(kind, row, { endpoint: `${origin}/${name}`, keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } });
+  subscribe(kind, row, { endpoint: `${origin}/${name}`, keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } }, lang);
 };
 const told = () => got.splice(0).map((g) => [g.to, g.msg.title, g.msg.body, g.msg.url]).sort();
 
@@ -50,18 +50,18 @@ beforeEach(async () => {
   for (const s of ['a', 'b']) { run('INSERT INTO stories (id, slug, title, published) VALUES (?, ?, ?, 1)', s, `story-${s}`, `Story ${s.toUpperCase()}`); add(s, 0, 1); }
   run("INSERT INTO share_groups (id, slug, name) VALUES ('g', 'turma', 'Turma')");
   run("INSERT INTO share_group_stories (group_id, story_id) VALUES ('g', 'a')");
-  calm(); device('s', 'a', 'ana'); device('g', 'g', 'rui');
+  calm(); device('s', 'a', 'ana'); device('g', 'g', 'rui', 'pt');
   await getMeta(Array.from({ length: 24 }, (_, i) => A(i)), 5000);
   await pushOnce();
   assert.deepEqual(told(), [], 'o que já lá estava não é novidade');
 });
 
-test('fotos novas: um aviso por sessão de edição, para a story e para o grupo', async () => {
+test('fotos novas: um aviso por sessão de edição, para a story e para o grupo, na língua de cada um', async () => {
   add('a', 2); await pushOnce(); add('a', 3, 13); await pushOnce();
   assert.deepEqual(told(), [], 'espera que a edição acalme');
   calm(); await pushOnce();
   assert.deepEqual(told(), [
-    ['/ana', 'Story A', '3 fotos e vídeos novos', `/story-a?photo=${A(2)}`],
+    ['/ana', 'Story A', '3 new photos and videos', `/story-a?photo=${A(2)}`],
     ['/rui', 'Turma', '3 fotos e vídeos novos em Story A', `/g/turma/story-a?photo=${A(2)}`],
   ]);
   await pushOnce(); assert.deepEqual(told(), [], 'não repete');
@@ -75,7 +75,7 @@ test('story nova no grupo: avisa o grupo uma vez, e junta tudo num só aviso', a
   assert.deepEqual(told(), [], 'dá tempo para desfazer');
   add('a', 4); add('b', 5); calm(); await pushOnce();
   assert.deepEqual(told(), [
-    ['/ana', 'Story A', '1 foto nova', `/story-a?photo=${A(4)}`],
+    ['/ana', 'Story A', '1 new photo', `/story-a?photo=${A(4)}`],
     ['/rui', 'Turma', 'Nova story: Story B\n1 foto nova em Story A', '/g/turma'],
   ]);
 });

@@ -284,13 +284,15 @@ test('páginas: etiquetas de partilha sem expor stories protegidas', async () =>
   const c = new Client(), get = async (p: string) => (await c.raw('GET', p)).text();
   const open = await get('/islandia'), locked = await get('/secreta');
   assert.match(open, /og:title" content="Islândia"/); assert.match(open, /og:image/);
-  assert.match(locked, /protegida por password/); assert.doesNotMatch(locked, /og:image/);
+  assert.match(locked, /protected by a password/); assert.doesNotMatch(locked, /og:image/);
   assert.match(await get('/dashboard'), /<title>Memoire<\/title>/);
   assert.match(open, /href="\/api\/app\/s\/islandia\/manifest"/);
   assert.match(await get('/g/familia'), /href="\/api\/app\/g\/familia\/manifest"/);
   const nested = await get('/g/familia/islandia');
   assert.match(nested, /og:title" content="Islândia"/); assert.match(nested, /href="\/api\/app\/g\/familia\/manifest"/, 'dentro do grupo, a aplicação é a do grupo');
   assert.match(await get('/dashboard'), /href="\/manifest.webmanifest"/);
+  const wrong = async (h: Record<string, string>) => (await (await c.raw('POST', '/api/public/secreta/unlock', { password: 'x' }, h)).json() as any).error;
+  assert.deepEqual([await wrong({}), await wrong({ 'x-lang': 'pt' }), await wrong({ 'accept-language': 'fr,pt-PT;q=0.8' })], ['Wrong password', 'Password errada', 'Password errada'], 'erros na língua de quem pede');
   assert.equal(await c.status('GET', '/api/nada'), 404);
 });
 

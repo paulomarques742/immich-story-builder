@@ -51,3 +51,6 @@
 .pswp:has([aria-hidden=false] .lb-media video) .lb-foot { bottom: 60px; background: none; }
 .burst { position: absolute; inset: 0; z-index: 11; display: grid; place-items: center; color: #fff; pointer-events: none; animation: burst .8s forwards; } @keyframes burst { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.1); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
 @media (pointer: coarse) { .pswp__button--arrow { display: none !important; } }
+
+.lang { min-height: 44px; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } .group > .lang { display: block; margin: 24px auto 0; }
+.story-end .lang { min-height: 44px; margin-top: 20px; padding: 0; background: none; color: var(--ink); font-weight: 600; }

@@ -1,10 +1,10 @@
 
 // Pure functions — no I/O. All transformation passes for smart album import.
 
-const MONTH_NAMES = [
-  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
-];
+const MONTHS = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  pt: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -125,7 +125,7 @@ function mergeByGps(clusters, maxMeters) {
 // Pass 4 — Sectionize
 // ---------------------------------------------------------------------------
 
-function sectionize(clusters) {
+function sectionize(clusters, lang) {
   if (clusters.length === 0) return [];
   const sections = [];
   let cur = null;
@@ -149,8 +149,8 @@ function sectionize(clusters) {
         if (monthChanged) {
           style = 'line';
           label = place
-            ? `${year} · ${MONTH_NAMES[month]} · ${place}`
-            : `${year} · ${MONTH_NAMES[month]}`;
+            ? `${year} · ${MONTHS[lang][month]} · ${place}`
+            : `${year} · ${MONTHS[lang][month]}`;
         } else {
           style = 'space';
           label = place;
@@ -339,6 +339,7 @@ function buildBlocksFromAssets(assets, cfg = {}) {
     gpsMeters = 200,
     videoSeconds = 10,
     featuredMinRating = 4,
+    lang = 'en', // língua dos meses nos títulos dos capítulos
   } = cfg;
 
   // Pass 1.5: Flag featured
@@ -365,7 +366,7 @@ function buildBlocksFromAssets(assets, cfg = {}) {
   const gpsClusters = mergeByGps(timeClusters, gpsMeters);
 
   // Pass 4: Sectionize
-  const sections = sectionize(gpsClusters);
+  const sections = sectionize(gpsClusters, lang);
 
   // Pass 5: Render
   for (const section of sections) {

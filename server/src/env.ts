@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+export type Lang = 'en' | 'pt';
+
 const int = (v: string | undefined, d: number) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) ? n : d; };
 const e = process.env;
 
@@ -13,6 +15,8 @@ export const env = {
   webDist: path.resolve(e.WEB_DIST || '../web/dist'),
   jwtSecret: e.JWT_SECRET || '',
   adminEmail: (e.ADMIN_EMAIL || '').trim().toLowerCase(),
+  // Para o que não tem a língua de um visitante: pré-visualização de links, avisos de quem se inscreveu antes de haver escolha.
+  lang: (/^pt/i.test(e.DEFAULT_LANG || '') ? 'pt' : 'en') as Lang,
   publicUrl: (e.PUBLIC_URL || '').replace(/\/$/, ''),
   immichUrl: (e.IMMICH_URL || '').replace(/\/$/, '').replace(/\/api$/, ''),
   immichKey: e.IMMICH_API_KEY || '',
@@ -34,9 +38,9 @@ export const env = {
 
 export function checkEnv() {
   const problems: string[] = [];
-  if (env.jwtSecret.length < 32) problems.push('JWT_SECRET em falta ou com menos de 32 caracteres (gerar: openssl rand -base64 48)');
-  if (!env.immichUrl) problems.push('IMMICH_URL em falta');
-  if (!env.immichKey) problems.push('IMMICH_API_KEY em falta');
+  if (env.jwtSecret.length < 32) problems.push('JWT_SECRET is missing or has fewer than 32 characters (create one: openssl rand -base64 48)');
+  if (!env.immichUrl) problems.push('IMMICH_URL is missing');
+  if (!env.immichKey) problems.push('IMMICH_API_KEY is missing');
   if (problems.length) {
     for (const p of problems) console.error('FATAL:', p);
     process.exit(1);

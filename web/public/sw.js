@@ -2,7 +2,7 @@
 addEventListener('install', () => skipWaiting());
 addEventListener('push', (e) => {
   const m = e.data?.json() ?? {};
-  e.waitUntil(registration.showNotification(m.title || 'Memoire', { body: m.body || 'Há fotos novas', icon: '/icon-180.png', tag: m.tag, renotify: !!m.tag, lang: 'pt', data: { url: m.url || '/' } }));
+  e.waitUntil(registration.showNotification(m.title || 'Memoire', { body: m.body || 'New photos', icon: '/icon-180.png', tag: m.tag, renotify: !!m.tag, lang: m.lang, data: { url: m.url || '/' } }));
 });
 addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -1,4 +1,5 @@
 import { api, get } from './api.ts';
+import { t } from './i18n.ts';
 
 /** Uma story (`s`) ou um grupo (`g`): cada um é uma aplicação instalável com os seus próprios avisos. */
 export type Topic = { kind: 's' | 'g'; slug: string };
@@ -40,16 +41,16 @@ export async function isOn(t: Topic) {
   return true;
 }
 
-export async function turnOn(t: Topic): Promise<'on' | 'denied' | 'dismissed'> {
+export async function turnOn(topic: Topic): Promise<'on' | 'denied' | 'dismissed'> {
   // Primeiro a permissão: o Safari só a pede em resposta directa ao toque.
   const p = await Notification.requestPermission();
   if (p !== 'granted') return p === 'denied' ? 'denied' : 'dismissed';
-  const reg = await navigator.serviceWorker.register('/sw.js', { scope: pathOf(t) }), sw = reg.active ?? reg.waiting ?? reg.installing!;
-  if (sw.state !== 'activated') await new Promise<void>((done, fail) => sw.addEventListener('statechange', () => { if (sw.state === 'activated') done(); else if (sw.state === 'redundant') fail(new Error('Não foi possível ligar os avisos')); }));
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: pathOf(topic) }), sw = reg.active ?? reg.waiting ?? reg.installing!;
+  if (sw.state !== 'activated') await new Promise<void>((done, fail) => sw.addEventListener('statechange', () => { if (sw.state === 'activated') done(); else if (sw.state === 'redundant') fail(new Error(t('Notifications couldn’t be turned on'))); }));
   const { key } = await get<{ key: string }>('/push/key');
   const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-  const s = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }).catch(() => { throw new Error('O serviço de avisos deste browser não respondeu'); });
-  try { await tell(t, s); } catch (e) { await s.unsubscribe(); throw e; }
+  const s = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }).catch(() => { throw new Error(t('This browser’s notification service didn’t respond')); });
+  try { await tell(topic, s); } catch (e) { await s.unsubscribe(); throw e; }
   return 'on';
 }
 

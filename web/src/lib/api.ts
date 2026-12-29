@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { lang, locale, t } from './i18n.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -22,18 +23,18 @@ export async function api<T = any>(method: string, url: string, body?: unknown, 
   try {
     res = await fetch(`/api${url}`, {
       method, credentials: 'same-origin', body: body === undefined ? undefined : bin ? body : JSON.stringify(body), ...init,
-      headers: { 'x-visitor': visitorId!, ...(body === undefined ? {} : { 'content-type': bin ? 'application/octet-stream' : 'application/json' }) },
+      headers: { 'x-visitor': visitorId!, 'x-lang': lang, ...(body === undefined ? {} : { 'content-type': bin ? 'application/octet-stream' : 'application/json' }) },
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(0, 'Sem ligação ao servidor');
+    throw new ApiError(0, t('No connection to the server'));
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.error || 'Não foi possível concluir o pedido');
+  if (!res.ok) throw new ApiError(res.status, data?.error || t('The request couldn’t be completed'));
   return data as T;
 }
 export const get = <T = any>(url: string, init?: RequestInit) => api<T>('GET', url, undefined, init);
-export const message = (e: unknown) => (e instanceof Error ? e.message : 'Algo correu mal');
+export const message = (e: unknown) => (e instanceof Error ? e.message : t('Something went wrong'));
 
 /** Lê dados ao montar; `reload` volta a pedir sem apagar o que está no ecrã. */
 export function useLoad<T>(url: string | null) {
@@ -67,13 +68,12 @@ export const publicMedia = (slug: string): Media => ({
 export const dbDate = (s: string) => new Date(/Z|[+-]\d\d:?\d\d$/.test(s) ? s : `${s.replace(' ', 'T')}Z`);
 export function ago(s: string) {
   const d = dbDate(s), min = Math.round((Date.now() - +d) / 60_000);
-  if (min < 1) return 'agora mesmo';
-  if (min < 60) return `há ${min} min`;
-  if (min < 1440) return `há ${Math.round(min / 60)} h`;
-  if (min < 10_080) { const n = Math.round(min / 1440); return n === 1 ? 'ontem' : `há ${n} dias`; }
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (min < 1) return t('just now');
+  if (min < 60) return t('{n} min ago', { n: min });
+  if (min < 1440) return t('{n} h ago', { n: Math.round(min / 60) });
+  if (min < 10_080) { const n = Math.round(min / 1440); return n === 1 ? t('yesterday') : t('{n} days ago', { n }); }
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 }
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const slugify = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-/, '');
 export async function share(title: string, url: string): Promise<'shared' | 'copied' | 'failed'> {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {

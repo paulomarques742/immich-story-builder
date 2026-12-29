@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { HttpError } from './access.ts';
 import { db } from './db.ts';
 import { checkEnv, env } from './env.ts';
+import { langOf, t, type Vars } from './i18n.ts';
 import { ImmichError, pruneCache } from './immich.ts';
 import { warmMeta } from './meta.ts';
 import { pages } from './pages.ts';
@@ -29,16 +30,17 @@ const app = Fastify({
 
 app.setErrorHandler((err: any, req, reply) => {
   if (reply.raw.headersSent) return reply.raw.destroy();
-  if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message });
+  const say = (msg: string, vars?: Vars) => t(langOf(req), msg, vars);
+  if (err instanceof HttpError) return reply.code(err.status).send({ error: say(err.message, err.vars) });
   if (err instanceof ImmichError) {
     console.error('[immich]', req.url.split('?')[0], err.message);
     // Um 401 do Immich é um problema de configuração, não da sessão de quem está a usar a app.
-    return reply.code(err.status === 404 || err.status === 400 ? err.status : 502).header('cache-control', 'no-store').send({ error: 'O Immich não respondeu como esperado' });
+    return reply.code(err.status === 404 || err.status === 400 ? err.status : 502).header('cache-control', 'no-store').send({ error: say('Immich didn’t respond as expected') });
   }
-  if (err.statusCode === 429) return reply.code(429).send({ error: 'Demasiados pedidos. Espera uns minutos e tenta de novo.' });
-  if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: 'Pedido inválido' });
-  console.error('[erro]', req.method, req.url.split('?')[0], err);
-  return reply.code(500).send({ error: 'Erro inesperado no servidor' });
+  if (err.statusCode === 429) return reply.code(429).send({ error: say('Too many requests. Wait a few minutes and try again.') });
+  if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: say('Invalid request') });
+  console.error('[error]', req.method, req.url.split('?')[0], err);
+  return reply.code(500).send({ error: say('Unexpected server error') });
 });
 
 app.addHook('onRequest', async (_req, reply) => {
@@ -58,7 +60,7 @@ await app.register(async (api: FastifyInstance) => {
 await pages(app);
 
 await app.listen({ port: env.port, host: '0.0.0.0' });
-console.log(`Memoire a correr na porta ${env.port}`);
+console.log(`Memoire is running on port ${env.port}`);
 
 const every = (ms: number, name: string, fn: () => Promise<unknown>) => {
   let busy = false;
@@ -67,9 +69,9 @@ const every = (ms: number, name: string, fn: () => Promise<unknown>) => {
   setInterval(tick, ms).unref();
 };
 every(env.syncMinutes * 60_000, 'sync', syncOnce);
-every(60_000, 'avisos', pushOnce);
-every(3_600_000, 'metadados', warmMeta);
-every(3_600_000, 'limpeza', async () => { await cleanUploads(); await pruneCache(); });
+every(60_000, 'push', pushOnce);
+every(3_600_000, 'metadata', warmMeta);
+every(3_600_000, 'cleanup', async () => { await cleanUploads(); await pruneCache(); });
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {

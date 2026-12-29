@@ -5,6 +5,7 @@ import { blockAssets, fail, ownStory, requireUser } from '../access.ts';
 import { appendBlocks, checkStorySlug, readBlocks, remember, saveBlocks, slugify, type BlockIn } from '../content.ts';
 import { all, one, parseJson, run, type Story } from '../db.ts';
 import { env } from '../env.ts';
+import { langOf } from '../i18n.ts';
 import { immich } from '../immich.ts';
 // @ts-ignore lógica pura em JavaScript
 import { buildBlocksFromAssets } from '../lib/albumImport.js';
@@ -38,7 +39,7 @@ export default async function (app: FastifyInstance) {
 
   app.post<{ Body: { title?: string } }>('/stories', async (req, reply) => {
     const u = requireUser(req), title = String(req.body?.title || '').trim();
-    if (!title) return fail(400, 'Dá um título à story');
+    if (!title) return fail(400, 'Give the story a title');
     const id = randomUUID();
     let slug = slugify(title);
     try { checkStorySlug(slug); } catch { slug = `story-${slug || id.slice(0, 6)}`; }
@@ -59,17 +60,17 @@ export default async function (app: FastifyInstance) {
   app.put<Id & { Body: Record<string, any> }>('/stories/:id', async (req) => {
     const s = ownStory(req, req.params.id), b = req.body || {};
     const set: Record<string, unknown> = {};
-    if (b.title !== undefined) set.title = String(b.title).trim() || fail(400, 'O título é obrigatório');
+    if (b.title !== undefined) set.title = String(b.title).trim() || fail(400, 'The title is required');
     if (b.description !== undefined) set.description = String(b.description || '').trim() || null;
     if (b.cover_asset_id !== undefined) set.cover_asset_id = b.cover_asset_id || null;
     if (b.slug !== undefined && b.slug !== s.slug) {
       set.slug = checkStorySlug(b.slug);
-      if (one('SELECT 1 FROM stories WHERE slug = ? AND id != ?', b.slug, s.id)) fail(409, 'Esse link já está em uso');
+      if (one('SELECT 1 FROM stories WHERE slug = ? AND id != ?', b.slug, s.id)) fail(409, 'That link is already in use');
     }
-    if (b.sync_mode !== undefined) set.sync_mode = ['notify', 'auto', 'manual'].includes(b.sync_mode) ? b.sync_mode : fail(400, 'Modo de sincronização inválido');
+    if (b.sync_mode !== undefined) set.sync_mode = ['notify', 'auto', 'manual'].includes(b.sync_mode) ? b.sync_mode : fail(400, 'Invalid sync mode');
     if (b.theme !== undefined) set.theme = b.theme ? JSON.stringify(b.theme) : null;
     if (b.contributions_enabled !== undefined) {
-      if (b.contributions_enabled && !s.password_hash) fail(400, 'Define uma password antes de aceitar contribuições');
+      if (b.contributions_enabled && !s.password_hash) fail(400, 'Set a password before accepting contributions');
       set.contributions_enabled = b.contributions_enabled ? 1 : 0;
     }
     const keys = Object.keys(set);
@@ -97,18 +98,18 @@ export default async function (app: FastifyInstance) {
   // ── Blocos ──────────────────────────────────────────────────────
   app.put<Id & { Body: { rev: number | null; blocks: BlockIn[] } }>('/stories/:id/blocks', async (req) => {
     const s = ownStory(req, req.params.id);
-    if (!Array.isArray(req.body?.blocks)) fail(400, 'Blocos em falta');
+    if (!Array.isArray(req.body?.blocks)) fail(400, 'Missing blocks');
     return { rev: saveBlocks(s.id, req.body.rev ?? null, req.body.blocks) };
   });
 
   app.post<Id & { Body: { album_ids?: string[] } }>('/stories/:id/import-album', async (req) => {
     const s = ownStory(req, req.params.id), ids = req.body?.album_ids;
-    if (!Array.isArray(ids) || !ids.length) return fail(400, 'Escolhe pelo menos um álbum');
+    if (!Array.isArray(ids) || !ids.length) return fail(400, 'Choose at least one album');
     const perAlbum = await Promise.all(ids.map(async (id) => ({ id, assets: await immich.albumAssets(id) })));
     const unique = [...new Map(perAlbum.flatMap((a) => a.assets).map((a) => [a.id, a])).values()]
       .sort((a, b) => (a.fileCreatedAt || '').localeCompare(b.fileCreatedAt || ''));
-    if (!unique.length) return fail(400, 'Os álbuns escolhidos não têm fotos');
-    const rev = appendBlocks(s.id, buildBlocksFromAssets(unique, env.importCfg));
+    if (!unique.length) return fail(400, 'The chosen albums have no photos');
+    const rev = appendBlocks(s.id, buildBlocksFromAssets(unique, { ...env.importCfg, lang: langOf(req) }));
     for (const a of perAlbum) remember(s.id, a.id, a.assets.map((x) => x.id));
     run('UPDATE stories SET immich_album_ids = ? WHERE id = ?', JSON.stringify([...new Set([...parseJson<string[]>(s.immich_album_ids, []), ...ids])]), s.id);
     const blocks = readBlocks(s.id);

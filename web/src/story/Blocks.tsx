@@ -5,7 +5,8 @@ import type { Media } from '../lib/api.ts';
 import type { Block, Content, MetaMap, ThemeConfig } from '../lib/types.ts';
 import { Icon } from '../ui.tsx';
 import type { PlaceView } from './MapView.tsx';
-import { captionOf, type Stop } from './model.ts';
+import { captionOf, openLabel, type Stop } from './model.ts';
+import { count, t } from '../lib/i18n.ts';
 
 const MapView = lazy(() => import('./MapView.tsx'));
 
@@ -25,17 +26,17 @@ export function Photo({ id, sizes, ratio, caption, eager, video, className = '' 
   const c = use(StoryContext), m = c.meta[id], [pop, setPop] = useState(false), [broken, setBroken] = useState(false);
   const liked = c.liked?.has(id), likes = c.likes?.[id] ?? 0, comments = c.comments?.[id] ?? 0;
   const natural = m?.w && m.h ? `${m.w} / ${m.h}` : '4 / 3';
-  const media = broken ? <span className="photo-lost"><Icon name="photo" /><span>Foto indisponível</span></span> : <img src={c.media.thumb(id, 'medium')} srcSet={`${c.media.thumb(id, 'thumbnail')} 250w, ${c.media.thumb(id, 'medium')} 800w, ${c.media.thumb(id, 'preview')} 1440w`} sizes={sizes}
+  const media = broken ? <span className="photo-lost"><Icon name="photo" /><span>{t('Photo unavailable')}</span></span> : <img src={c.media.thumb(id, 'medium')} srcSet={`${c.media.thumb(id, 'thumbnail')} 250w, ${c.media.thumb(id, 'medium')} 800w, ${c.media.thumb(id, 'preview')} 1440w`} sizes={sizes}
     alt={caption || ''} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" draggable={false} onError={() => setBroken(true)} />;
   const isVideo = video || m?.type === 'VIDEO';
   return (
     <figure className={`photo ${className}`} data-asset={id} style={{ '--ratio': ratio || natural, '--natural': natural, '--tilt': `${tilt(id)}deg` } as CSSProperties}>
       <div className="frame" style={{ backgroundColor: m?.color ?? undefined }}>
-        {c.open ? <button type="button" className="open" aria-label={`Abrir ${isVideo ? 'vídeo' : 'fotografia'}${caption ? `: ${caption}` : ''}`} onClick={() => c.open!(id)}>{media}</button> : media}
+        {c.open ? <button type="button" className="open" aria-label={openLabel(isVideo, caption)} onClick={() => c.open!(id)}>{media}</button> : media}
         {isVideo && <span className="play" aria-hidden="true"><Icon name="video" size={26} fill /></span>}
         {c.like && <div className={`marks ${likes || comments || liked ? 'on' : ''}`}>
-          {comments > 0 && <button type="button" onClick={() => c.open?.(id)} aria-label={`${comments} comentários`}><Icon name="chat" size={18} />{comments}</button>}
-          <button type="button" className={`${liked ? 'liked' : ''} ${pop ? 'pop' : ''}`} aria-pressed={!!liked} aria-label="Gosto" onAnimationEnd={() => setPop(false)} onClick={() => { if (!liked) setPop(true); c.like!(id); }}><Icon name="heart" size={18} fill={liked} />{likes > 0 && likes}</button>
+          {comments > 0 && <button type="button" onClick={() => c.open?.(id)} aria-label={count(comments, 'comment')}><Icon name="chat" size={18} />{comments}</button>}
+          <button type="button" className={`${liked ? 'liked' : ''} ${pop ? 'pop' : ''}`} aria-pressed={!!liked} aria-label={t('Like')} onAnimationEnd={() => setPop(false)} onClick={() => { if (!liked) setPop(true); c.like!(id); }}><Icon name="heart" size={18} fill={liked} />{likes > 0 && likes}</button>
         </div>}
       </div>
       {caption && <figcaption>{caption}</figcaption>}
@@ -51,7 +52,7 @@ function Hero({ block, first }: { block: Block; first?: boolean }) {
   const apart = c.theme.id !== 'ecra';
   return <div className={`hero h-${height} ${text && !apart ? 'has-text' : ''} ${overlay ? 'shade' : ''} ${asset_id ? '' : 'bare'}`}>
     {apart && words}
-    {asset_id ? <Photo id={asset_id} sizes="100vw" eager={first} caption={undefined} /> : c.editing && <div className="slot"><Icon name="photo" size={30} />Escolhe uma foto</div>}
+    {asset_id ? <Photo id={asset_id} sizes="100vw" eager={first} caption={undefined} /> : c.editing && <div className="slot"><Icon name="photo" size={30} />{t('Choose a photo')}</div>}
     {!apart && words}
   </div>;
 }
@@ -64,7 +65,7 @@ export function gridLayout(c: Content): 'single' | 'duo' | 'asymmetric' | 'grid3
 }
 function Grid({ block }: { block: Block }) {
   const c = use(StoryContext), all = block.content.asset_ids ?? [], ids = c.only ? all.filter((id) => c.only!.has(id)) : all;
-  if (!ids.length) return c.editing ? <div className="slot"><Icon name="grid" size={30} />Escolhe as fotos</div> : null;
+  if (!ids.length) return c.editing ? <div className="slot"><Icon name="grid" size={30} />{t('Choose the photos')}</div> : null;
   const layout = ids.length === 1 ? 'single' : gridLayout(block.content), ratio = RATIO[block.content.aspect ?? 'square'];
   const ph = (id: string, sizes: string, r?: string) => <Photo key={id} id={id} sizes={sizes} ratio={r} caption={captionOf(block, id)} />;
   let body: ReactNode;
@@ -81,12 +82,12 @@ export type MapEdit = { onView: (c: [number, number], z: number) => void; onPin?
 function MapBlock({ content: x, edit }: { content: Content; edit?: MapEdit }) {
   const c = use(StoryContext), auto = x.mode === 'auto', { places, route } = useMemo(() => (!auto ? { places: x.lat != null && x.lng != null ? [{ lat: x.lat, lng: x.lng, n: 1, photos: [], label: x.label || undefined }] : [], route: [] } : c.places ? c.places(x) : { places: x.places ?? [], route: x.route ?? [] }), [x, c.places]);
   if (!places.length && !edit) return null;
-  return <Suspense fallback={<div className="map" />}><MapView places={places} route={x.show_route ? route : null} skin={x.skin} routeColor={x.route_color} center={x.map_center ?? undefined} zoom={x.zoom} closest={x.detail === 'exact' ? 16 : x.detail === 'town' ? 11 : 14} label={auto ? 'Mapa das fotos' : x.label} onView={edit?.onView} onPin={edit?.onPin} onPlace={c.openPlace} /></Suspense>;
+  return <Suspense fallback={<div className="map" />}><MapView places={places} route={x.show_route ? route : null} skin={x.skin} routeColor={x.route_color} center={x.map_center ?? undefined} zoom={x.zoom} closest={x.detail === 'exact' ? 16 : x.detail === 'town' ? 11 : 14} label={auto ? t('Map of the photos') : x.label} onView={edit?.onView} onPin={edit?.onPin} onPlace={c.openPlace} /></Suspense>;
 }
 
 function Clip({ block }: { block: Block }) {
   const c = use(StoryContext), { asset_id, caption, autoplay, loop } = block.content;
-  if (!asset_id) return c.editing ? <div className="slot"><Icon name="video" size={30} />Escolhe um vídeo</div> : null;
+  if (!asset_id) return c.editing ? <div className="slot"><Icon name="video" size={30} />{t('Choose a video')}</div> : null;
   if (autoplay && !c.editing) {
     // Só arranca quando entra no ecrã, sempre sem som (os browsers bloqueiam o resto).
     return <figure className="photo clip" data-asset={asset_id} style={{ '--ratio': c.meta[asset_id]?.w ? `${c.meta[asset_id]!.w} / ${c.meta[asset_id]!.h}` : '16 / 9' } as CSSProperties}><div className="frame">
@@ -106,8 +107,8 @@ export function BlockView({ block, first, edit }: { block: Block; first?: boolea
   switch (block.type) {
     case 'hero': return <Hero block={block} first={first} />;
     case 'grid': return <Grid block={block} />;
-    case 'text': return x.markdown || !c.editing ? <div className={`prose w-${x.max_width ?? 'prose'} ${(x.markdown?.length ?? 0) > 320 ? 'long' : ''}`} style={{ textAlign: x.align }}><Markdown components={{ a: (p) => <a href={p.href} target="_blank" rel="noopener noreferrer">{p.children}</a>, h1: 'h2' }}>{x.markdown ?? ''}</Markdown></div> : <div className="slot"><Icon name="text" size={30} />Escreve um texto</div>;
-    case 'quote': return x.quote ? <blockquote><p>{x.quote}</p>{x.author && <cite>{x.author}</cite>}</blockquote> : c.editing ? <div className="slot"><Icon name="quote" size={30} />Escreve uma citação</div> : null;
+    case 'text': return x.markdown || !c.editing ? <div className={`prose w-${x.max_width ?? 'prose'} ${(x.markdown?.length ?? 0) > 320 ? 'long' : ''}`} style={{ textAlign: x.align }}><Markdown components={{ a: (p) => <a href={p.href} target="_blank" rel="noopener noreferrer">{p.children}</a>, h1: 'h2' }}>{x.markdown ?? ''}</Markdown></div> : <div className="slot"><Icon name="text" size={30} />{t('Write some text')}</div>;
+    case 'quote': return x.quote ? <blockquote><p>{x.quote}</p>{x.author && <cite>{x.author}</cite>}</blockquote> : c.editing ? <div className="slot"><Icon name="quote" size={30} />{t('Write a quote')}</div> : null;
     case 'map': return <MapBlock content={x} edit={edit} />;
     case 'video': return <Clip block={block} />;
     case 'spacer': return <div className={`space s-${x.height ?? 'md'}`} />;
