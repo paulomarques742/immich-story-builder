@@ -1,12 +1,32 @@
 # Memoire
 
-Turn your [Immich](https://immich.app) albums into stories you can share: photos, words and maps on one page, with a link that works on any phone. You host it yourself, next to Immich, in a single container.
+One link for your group's photos, kept in your own [Immich](https://immich.app).
 
-![The same story in the seven themes](.github/images/themes.jpg)
+If you use Immich, you are probably the one who takes the photos. Every weekend away, birthday and trip becomes another album and another link to send, each one pointing straight at your own server.
+
+Memoire sits in front of Immich and gives your group a single link instead. Each album becomes a story with photos, words and a map, and new events appear in the same place. Visitors need no account and never reach Immich. When an album gets new photos, the story can add them by itself and notify the people following it.
+
+You host it yourself, next to Immich, in a single container.
+
+![A group, a photo, the filter by person and the map](.github/images/sharing.jpg)
 
 > The interface is in European Portuguese. Stories can be written in any language.
 
 ## What it does
+
+**Share it**
+
+- Groups gather stories under one fixed link, such as `/g/family`. Visitors can search the photos of the whole group by person or by theme, using Immich's own recognition.
+- Every story has its own link, with an optional password. Visitors need no account.
+- Likes, comments, downloads, and a filter by person.
+- A story or a group can be installed on the phone as an app and send a notification when photos are added.
+- Guests can add their own photos to password-protected stories. Nothing appears until you approve it.
+
+**Keep it private**
+
+- The Immich API key stays on the server. Visitors only reach the photos of the stories they can open.
+- Exact locations are not sent to visitors. Maps group the photos into places, with the precision you choose.
+- New accounts wait for the administrator's approval.
 
 **Make a story**
 
@@ -19,21 +39,7 @@ Turn your [Immich](https://immich.app) albums into stories you can share: photos
 
 ![The editor on a computer and on a phone](.github/images/editor.jpg)
 
-**Share it**
-
-- Every story has its own link, with an optional password. Visitors need no account.
-- Groups gather stories under one fixed link, such as `/g/family`. Visitors can search the photos of the whole group by person or by theme, using Immich's own recognition.
-- Likes, comments, downloads, and a filter by person.
-- A story or a group can be installed on the phone as an app and send a notification when photos are added.
-- Guests can add their own photos to password-protected stories. Nothing appears until you approve it.
-
-![A group, a photo, the filter by person and the map](.github/images/sharing.jpg)
-
-**Keep it private**
-
-- The Immich API key stays on the server. Visitors only reach the photos of the stories they can open.
-- Exact locations are not sent to visitors. Maps group the photos into places, with the precision you choose.
-- New accounts wait for the administrator's approval.
+![The same story in the seven themes](.github/images/themes.jpg)
 
 ## Install
 
