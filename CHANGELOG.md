@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+**New**
+
+- The app is now in English as well as Portuguese. It follows the browser, and there is a switch on the sign-in, story and group pages and in the account menu
+- Server messages and notifications use the language of the person who receives them
+- `DEFAULT_LANG` sets the language of link previews, and of the app for browsers in any other language. The default is English; set it to `pt` to keep link previews in Portuguese
+
 ## 2.0.0
 
 A complete rewrite. Databases from version 1 are converted when it starts, and a copy of the original is kept.

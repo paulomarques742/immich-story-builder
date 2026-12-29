@@ -10,7 +10,7 @@ You host it yourself, next to Immich, in a single container.
 
 ![A group, a photo, the filter by person and the map](.github/images/sharing.jpg)
 
-> The interface is in European Portuguese. Stories can be written in any language.
+The app is in English and Portuguese. It follows each visitor's browser and can be switched on the page. Stories can be written in any language.
 
 ## What it does
 
@@ -81,6 +81,7 @@ On CasaOS, follow [casaos/README.md](casaos/README.md) instead.
 | `IMMICH_API_KEY` | required | The key from step 1 |
 | `ADMIN_EMAIL` | | The account with this email becomes the administrator |
 | `PUBLIC_URL` | | Public address, with `https://`. Used in link previews |
+| `DEFAULT_LANG` | `en` | `en` or `pt`. Language of link previews, and of the app when a browser asks for neither |
 | `HOST_PORT` | `3350` | Port on your server |
 | `CACHE_MAX_MB` | `2048` | Disk space for cached images |
 | `SYNC_INTERVAL_MINUTES` | `15` | How often albums are checked for new photos |
